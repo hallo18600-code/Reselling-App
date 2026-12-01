@@ -56,6 +56,9 @@ button:disabled{opacity:.45;cursor:default}
 .person .t{flex:1;font-size:14px}
 .person .t b{display:block}
 .person .t span{color:var(--muted);font-size:13px}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cats button{min-height:36px;padding:6px 8px;font-size:13px;font-weight:600}
+.cats button.on{border-color:var(--accent);color:var(--accent)}
 .looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .look{display:grid;gap:6px;justify-items:center;padding:8px 6px;min-height:0;font-size:13px}
 .look i{display:block;width:100%;aspect-ratio:1;border-radius:8px;background-size:cover;background-position:center}
@@ -117,6 +120,9 @@ a{color:var(--accent)}
     <label class="btn upload ghost" id="personBtnLbl"><span id="personBtn">Wählen</span><input type="file" id="upPerson" accept="image/*"></label>
     <button type="button" class="ghost" id="personDel" hidden aria-label="Person entfernen">×</button>
   </div>
+  <div class="cats" id="cats" role="group" aria-label="Art des Teils" hidden>
+    <button type="button" data-cat="upper">Oberteil / Jacke</button><button type="button" data-cat="lower">Hose / Rock</button><button type="button" data-cat="dress">Kleid</button>
+  </div>
 
   <p class="label">Hintergrund</p>
   <div class="looks" id="looks" role="group" aria-label="Hintergrund"></div>
@@ -152,6 +158,8 @@ a{color:var(--accent)}
     <div class="body">
       <label class="field">Google-Gemini-Key<input id="kGemini" type="password" autocomplete="off" placeholder="AIza…"></label>
       <p class="note">Key holen: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> → „API-Schlüssel erstellen“. Der Text ist damit kostenlos. Für die KI-Fotos (Betonlook von Gemini und Tragebild) verlangt Google eine aktive Abrechnung, ca. 4 Cent pro Bild. Ohne Abrechnung macht die App die Hintergründe kostenlos auf deinem Gerät.</p>
+      <label class="field">Hugging-Face-Token (kostenlos, optional)<input id="kHf" type="password" autocomplete="off" placeholder="hf_…"></label>
+      <p class="note">Tragebilder macht die App kostenlos mit FitDiT (sehr detailgetreu) auf Hugging Face. Ohne Token gibt es ein paar Bilder pro Tag. Mit einem kostenlosen Token (<a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> → „Create new token“ → Typ „Read“) gibt es deutlich mehr Gratis-Rechenzeit. Ist das Tageskontingent leer, hört die App einfach auf und sagt Bescheid. Es wird nie etwas berechnet.</p>
       <button type="button" id="btnKeys">Speichern</button>
       <p class="note">Der Key bleibt nur auf diesem Gerät.</p>
     </div>
@@ -164,8 +172,8 @@ const ORT_SRC = 'ort.min.js';
 const MODEL_CHUNKS = 11, MODEL_SIZE = 44342436, RES = 1024;
 const OUT_W = 2160, OUT_H = 2700; // 4K bei 4:5
 const $ = id => document.getElementById(id);
-const st = { photos: [], seq: 0, person: null, look: 'beton', results: [] };
-const KEYS = { gemini: 'rs-gemini-key' };
+const st = { photos: [], seq: 0, person: null, look: 'beton', results: [], cat: 'upper' };
+const KEYS = { gemini: 'rs-gemini-key', hf: 'rs-hf-token' };
 const getKey = k => { try { return localStorage.getItem(KEYS[k]) || ''; } catch { return ''; } };
 const setKey = (k, v) => { try { v ? localStorage.setItem(KEYS[k], v) : localStorage.removeItem(KEYS[k]); } catch {} };
 const LOOKS = [
@@ -453,6 +461,67 @@ async function geminiImage(blobs, prompt) {
 const productPrompt = look => `Professional photo for a second-hand fashion listing. Take the exact clothing item from the input photo and show it neatly laid flat on ${LOOKS.find(l => l.id === look).prompt}, photographed from directly above. Soft natural window daylight, realistic soft shadows where the fabric touches the ground, real camera photo, sharp fabric texture. Keep the item 100% identical: same colors, shape, print, logos, labels, text, fabric and any signs of wear or flaws. Do not add other objects, hands, people, text or watermarks. Center the item with some margin. Portrait 4:5.`;
 const tryonPrompt = `Image 1 shows a person. Image 2 shows a clothing item. Create a photorealistic photo of the SAME person from image 1 (same face, hair, body, pose, background and lighting) now wearing the clothing item from image 2, replacing the matching piece they currently wear (a jacket replaces their jacket or top, trousers replace trousers). Keep the clothing item exactly as in image 2: same color, fabric, print, logos and details. Natural fit with realistic folds and shadows. It must look like a real smartphone photo, not AI generated. No text or watermarks. Portrait 4:5.`;
 
+/* ---------- Kostenloses Tragebild: Hugging-Face-Spaces (FitDiT, sonst Leffa, sonst IDM-VTON) ---------- */
+let gradio = null, hfState = null; // false = Gratis-Kontingent für heute leer
+async function hfSpace(space) {
+  if (!gradio) gradio = import('./vendor/gradio/browser.js');
+  const { Client } = await gradio, tok = getKey('hf');
+  return Client.connect(space, tok ? { token: tok } : {});
+}
+async function fileToImg(f) {
+  if (Array.isArray(f)) f = f[0];
+  if (f && f.image) f = f.image;
+  const u = typeof f === 'string' ? f : (f?.url || f?.path);
+  if (!u) throw new Error('Kein Bild zurückbekommen.');
+  if (u.startsWith('data:')) return loadImg(u);
+  const tok = getKey('hf'), r = await fetch(u, tok ? { headers: { Authorization: 'Bearer ' + tok } } : {});
+  if (!r.ok) throw new Error('Bild konnte nicht geladen werden (' + r.status + ')');
+  return loadImg(URL.createObjectURL(await r.blob()));
+}
+const hfErrKind = e => {
+  const m = String(e?.message || e?.error || e || '');
+  if (/quota|exceeded|ZeroGPU|GPU task|rate limit|too many/i.test(m)) return 'quota';
+  return 'other';
+};
+const TRYON_SPACES = [
+  { name: 'FitDiT', cats: ['upper', 'lower', 'dress'], async run(person, garment, cat) {
+    const c = await hfSpace('BoyuanJiang/FitDiT');
+    const m = await c.predict('/generate_mask', [person, { upper: 'Upper-body', lower: 'Lower-body', dress: 'Dresses' }[cat], 0, 0, 0, 0]);
+    const r = await c.predict('/process', [person, garment, m.data[0], m.data[1], 20, 2, -1, 1, '1152x1536']);
+    return fileToImg(r.data[0]);
+  } },
+  { name: 'Leffa', cats: ['upper', 'lower', 'dress'], async run(person, garment, cat) {
+    const c = await hfSpace('franciszzj/Leffa');
+    const r = await c.predict('/leffa_predict_vt', [person, garment, false, 30, 2.5, Math.floor(Math.random() * 1e6), 'viton_hd', { upper: 'upper_body', lower: 'lower_body', dress: 'dresses' }[cat], false]);
+    return fileToImg(r.data[0]);
+  } },
+  { name: 'IDM-VTON', cats: ['upper'], async run(person, garment) {
+    const c = await hfSpace('yisol/IDM-VTON');
+    const r = await c.predict('/tryon', [{ background: person, layers: [], composite: null }, garment, 'clothing item', true, true, 30, Math.floor(Math.random() * 1e6)]);
+    return fileToImg(r.data[0]);
+  } },
+];
+async function tryonFree(p, notes, prefix, frac) {
+  if (!p.cut) { setProgress(prefix + 'Stelle das Teil frei…', frac); try { await cutout(p); } catch {} }
+  // Teil freigestellt auf Weiß, so erkennen die Modelle es am besten
+  const g = canvas(1152, 1536), gx = g.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, g.width, g.height);
+  const src = p.cut || scaledCanvas(p.img, 1536), k = Math.min(1050 / src.width, 1400 / src.height);
+  gx.drawImage(src, (g.width - src.width * k) / 2, (g.height - src.height * k) / 2, src.width * k, src.height * k);
+  const garment = await toBlob(g, 'image/jpeg', .93), person = await toBlob(scaledCanvas(st.person, 1536), 'image/jpeg', .93);
+  let quota = 0, tried = 0;
+  for (const sp of TRYON_SPACES) {
+    if (!sp.cats.includes(st.cat)) continue;
+    tried++;
+    try {
+      setProgress(prefix + `Gratis-KI (${sp.name}) zieht das Teil an… kann 1–3 Min. dauern`, frac);
+      return { img: await sp.run(person, garment, st.cat), name: sp.name };
+    } catch (e) { console.warn(sp.name, e); if (hfErrKind(e) === 'quota') quota++; }
+  }
+  if (quota && quota === tried) { hfState = false; notes.add(getKey('hf') ? 'Das Gratis-Kontingent für Tragebilder ist für heute aufgebraucht. Morgen geht es wieder, es wurde nichts berechnet.' : 'Das Gratis-Kontingent für Tragebilder ist für heute aufgebraucht. Mit einem kostenlosen Hugging-Face-Token (Einstellungen) bekommst du mehr. Es wurde nichts berechnet.'); }
+  else notes.add('Die Gratis-Tragebild-KI ist gerade nicht erreichbar oder überlastet. Versuch es in ein paar Minuten nochmal.');
+  return null;
+}
+
 /* ---------- Ablauf: ein Knopf ---------- */
 function setProgress(text, frac) { $('busy').hidden = !text; if (text) { $('busyText').textContent = text; $('meterBar').style.width = Math.round((frac || 0) * 100) + '%'; } }
 function busy(text, frac) { if (text) { $('busy').hidden = false; $('busyText').textContent = (go.prefix || '') + text; if (frac != null) $('meterBar').style.width = Math.round(frac * 100) + '%'; } }
@@ -461,7 +530,7 @@ async function go() {
   if (!st.photos.length) return;
   $('go').disabled = true; notice('');
   st.results.forEach(r => URL.revokeObjectURL(r.url)); st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true;
-  const useKey = !!getKey('gemini'); gemImgState = useKey ? null : false;
+  const useKey = !!getKey('gemini'); gemImgState = useKey ? null : false; hfState = null;
   const notes = new Set(), n = st.photos.length, steps = n * (st.person ? 2 : 1); let step = 0;
   try {
     for (const [i, p] of st.photos.entries()) {
@@ -490,7 +559,10 @@ async function go() {
             await addResult(to4k(await geminiImage([person, garment], tryonPrompt)), p.name + '_tragebild', 'Tragebild · KI'); gemImgState = true;
           } catch (e) { handleGemErr(e, notes); }
         }
-        if (gemImgState === false) notes.add('Tragebilder gehen nur, wenn Gemini Bilder machen darf (siehe Einstellungen).');
+        if (gemImgState === false && hfState !== false) {
+          const t = await tryonFree(p, notes, go.prefix, step / steps);
+          if (t) await addResult(to4k(t.img), p.name + '_tragebild', 'Tragebild · ' + t.name);
+        }
         step++;
       }
     }
@@ -576,7 +648,7 @@ async function addFiles(files) {
   renderThumbs();
 }
 function showPerson() {
-  const has = !!st.person; $('personImg').hidden = !has; $('personPh').hidden = has; $('personDel').hidden = !has;
+  const has = !!st.person; $('cats').hidden = !has; $('personImg').hidden = !has; $('personPh').hidden = has; $('personDel').hidden = !has;
   if (has) $('personImg').src = st.person.src;
   $('personBtn').textContent = has ? 'Ändern' : 'Wählen';
   $('personTxt').textContent = has ? 'Bekommt dein Teil an. Bleibt gespeichert.' : 'Foto einer Person. Sie bekommt dein Teil an.';
@@ -619,8 +691,12 @@ function init() {
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { const t = $('oTitle').value, d = $('oDesc').value, h = $('oTags').value; copy({ t, d, h, all: `${t}\n\n${d}\n\n${h}` }[b.dataset.copy], b); });
   $('btnTxt').onclick = () => { const t = $('oTitle').value, blob = new Blob([`${t}\n\n${$('oDesc').value}\n\n${$('oTags').value}\n`], { type: 'text/plain' }); saveOne({ blob, name: 'vinted_' + (tagify(t).slice(0, 30) || 'anzeige') + '.txt', url: URL.createObjectURL(blob) }); };
   const keyInfo = () => $('keyInfo').textContent = getKey('gemini') ? 'Gemini verbunden' : 'Gemini-Key fehlt';
-  $('kGemini').value = getKey('gemini'); keyInfo();
-  $('btnKeys').onclick = () => { setKey('gemini', $('kGemini').value.trim()); keyInfo(); toast('Gespeichert.'); };
+  $('kGemini').value = getKey('gemini'); $('kHf').value = getKey('hf'); keyInfo();
+  $('btnKeys').onclick = () => { setKey('gemini', $('kGemini').value.trim()); setKey('hf', $('kHf').value.trim()); keyInfo(); toast('Gespeichert.'); };
+  const showCat = () => $('cats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.cat === st.cat));
+  try { st.cat = localStorage.getItem('rs-cat') || 'upper'; } catch {}
+  $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.cat = b.dataset.cat; try { localStorage.setItem('rs-cat', st.cat); } catch {} showCat(); };
+  showCat();
   renderThumbs();
 }
 init();
