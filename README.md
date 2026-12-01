@@ -4,23 +4,22 @@ Web-App für Vinted-Reselling. Läuft direkt im Browser, am Handy und am PC, ohn
 
 **Öffnen:** https://hallo18600-code.github.io/Reselling-App/
 
-## Funktionen
+## Funktionen (alles kostenlos)
 
-| Funktion | Kosten |
-|---|---|
-| Hintergrund entfernen (KI läuft auf deinem Gerät) | kostenlos |
-| 15 Hintergründe: Weiß, Creme, Studio, Leinen, Holz, Beton, Raum, Farben, eigenes Foto | kostenlos |
-| Export in 4K (2160 × 2700 bei 4:5) oder HD, Helligkeit, Kontrast, Schärfe | kostenlos |
-| Alle Fotos mit einem Knopf sichern (am Handy direkt in die Fotos) | kostenlos |
-| Titel, Beschreibung, Hashtags als Vorlage, Kopieren und als Text-Datei sichern | kostenlos |
-| Tragebild: Person aus deinem Foto zieht das Teil an (FASHN-KI über fal.ai) + KI-Upscale | ca. 7–8 Cent pro Bild |
-| Anzeigentext mit Claude (schaut sich die Fotos an, schätzt Preis und Kategorie) | ca. 1 Cent pro Anzeige |
+- Hintergrund entfernen: KI läuft direkt auf deinem Gerät
+- 16 Hintergründe mit Live-Vorschau: Weiß, Creme, Studio, Leinen, Holz, Beton, Raum, Farben, eigenes Foto
+- Export in 4K (2160 × 2700 bei 4:5) oder HD, Auto-Verbessern, Helligkeit, Kontrast, Schärfe
+- Alle Fotos mit einem Knopf sichern (am Handy direkt in die Fotos)
+- Tragebild: Person aus deinem Foto zieht Oberteil oder Jacke an (Gratis-KI IDM-VTON auf Hugging Face)
+- Anzeigentext: Titel, Beschreibung, Hashtags, Preis-Schätzung (Gratis-KI Google Gemini) oder Vorlage ohne KI, kopieren oder als Datei sichern
+- „Neues Teil“ setzt alles für die nächste Anzeige zurück, das Personenfoto bleibt gespeichert
 
-Die API-Keys trägst du in der App unter **Einstellungen** ein. Sie bleiben nur auf deinem Gerät.
+Gratis-Keys trägst du in der App unter **Einstellungen** ein (bleiben nur auf deinem Gerät):
+- Google-Key für den KI-Text: https://aistudio.google.com/apikey
+- Optional Hugging-Face-Token für mehr Tragebilder pro Tag: https://huggingface.co/settings/tokens
 
-- fal.ai-Key: https://fal.ai/dashboard/keys
-- Claude-Key: https://console.anthropic.com/settings/keys
+Optional und kostenpflichtig: fal.ai-Key für schnellere Profi-Tragebilder, auch für Hosen und Kleider.
 
 ## Technik
 
-Eine einzige `index.html` ohne Build-Schritt. Freisteller: ISNet-Modell (`model/`, aus `@imgly/background-removal-node`, AGPL-3.0) mit `onnxruntime-web` 1.17.3, alles lokal im Browser. Am Handy aufs Homescreen legen: Teilen → „Zum Home-Bildschirm“.
+Eine einzige `index.html` ohne Build-Schritt. Freisteller: ISNet-Modell (`model/`, aus `@imgly/background-removal-node`, AGPL-3.0) mit `onnxruntime-web` 1.17.3, alles lokal im Browser. Tragebild über `@gradio/client` 2.7.2 (`vendor/gradio`). Am Handy aufs Homescreen legen: Teilen → „Zum Home-Bildschirm“.

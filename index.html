@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#0b0d0c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Resell-Studio">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23000'/%3E%3Cpath d='M19 12.6 12.6 19a1.6 1.6 0 0 1-2.3 0L4 12.7V4h8.7l6.3 6.3a1.6 1.6 0 0 1 0 2.3z' fill='none' stroke='%233cff8f' stroke-width='2'/%3E%3C/svg%3E">
 <title>Resell-Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -71,7 +74,7 @@ button:disabled{opacity:.45;cursor:default}
 /* Hintergründe */
 .types{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px;-webkit-overflow-scrolling:touch}
 .type{flex:none;width:92px;scroll-snap-align:start;display:grid;gap:6px;justify-items:center;padding:8px 6px 7px;min-height:0;border-radius:12px;font-size:12.5px;font-weight:700;position:relative}
-.type i{display:block;width:100%;height:46px;border-radius:8px;border:1px solid rgba(255,255,255,.12)}
+.type i{display:block;width:76px;height:95px;flex:none;border-radius:8px;border:1px solid rgba(255,255,255,.12);background-size:cover!important;background-position:center!important}
 .type[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:rgba(60,255,143,.08)}
 .type input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .status{font-size:13px;color:var(--muted);margin:-6px 0 0}
@@ -134,7 +137,8 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 <div class="wrap">
   <header>
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#3cff8f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.6"/></svg></div>
-    <div><h1>Resell-Studio</h1><div class="sub">Vinted · Fotos, Tragebilder & Anzeigentext</div></div>
+    <div style="flex:1"><h1>Resell-Studio</h1><div class="sub">Vinted · Fotos, Tragebilder & Anzeigentext</div></div>
+    <button type="button" id="btnNew" hidden style="min-height:40px;padding:8px 14px;font-size:14px">Neues Teil</button>
   </header>
 
   <div class="stage" id="stage">
@@ -171,7 +175,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
       <label class="slider">Kontrast<input type="range" id="rContrast" min="80" max="130" value="100"><output id="oContrast"></output></label>
       <label class="slider">Schärfe<input type="range" id="rSharp" min="0" max="100" value="35"><output id="oSharp"></output></label>
       <div class="opt"><span>Auflösung</span><div class="seg" id="sRes"><button type="button" data-v="hd">HD 1080 px</button><button type="button" data-v="4k">4K 2160 px</button></div></div>
-      <button type="button" id="btnApplyAll">Einstellungen auf alle Fotos</button>
+      <div class="pair"><button type="button" id="btnAuto">Auto-Verbessern</button><button type="button" id="btnApplyAll">Auf alle Fotos</button></div>
       <p class="note">Freistellen läuft mit einer KI direkt in deinem Browser. Beim ersten Mal lädt sie ca. 55 MB, danach geht es schneller.</p>
     </div>
   </details>
@@ -181,10 +185,10 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
     <div class="body">
       <p class="note">1. Personenfoto einmal hochladen (frontal, ganzer Oberkörper, gutes Licht). Es bleibt auf diesem Gerät gespeichert. 2. Oben das Kleidungsstück auswählen. 3. „Anziehen“ tippen: Die KI tauscht die Kleidung, die Person trägt dann dein Teil.</p>
       <div class="modelrow"><img id="modelThumb" alt="Personenfoto" hidden><label class="btn upload" style="flex:1">Personenfoto wählen<input type="file" id="upModel" accept="image/*"></label></div>
-      <div class="opt"><span>Was wird getauscht?</span><div class="seg" id="sCat"><button type="button" data-v="tops">Oberteil / Jacke</button><button type="button" data-v="bottoms">Hose / Rock</button><button type="button" data-v="one-pieces">Kleid</button></div></div>
+      <div class="opt"><span>Was wird getauscht?</span><div class="seg" id="sCat"><button type="button" data-v="tops">Oberteil / Jacke</button><button type="button" data-v="bottoms">Hose / Rock*</button><button type="button" data-v="one-pieces">Kleid*</button></div><span>* nur mit optionalem Profi-Key, Oberteile und Jacken sind kostenlos</span></div>
       <button type="button" class="primary" id="btnTryon" disabled style="font-size:16px;min-height:50px">Anziehen</button>
       <p class="status" id="tryStatus"></p>
-      <p class="note">Läuft über fal.ai (FASHN-KI, ca. 7 Cent pro Bild, Key unter „Einstellungen“). Das Ergebnis landet als neues Foto in der Leiste und wird auf 4K gebracht.</p>
+      <p class="note">Kostenlos über Gratis-KI auf Hugging Face. Ohne Anmeldung reicht es für ein paar Bilder pro Tag, mit kostenlosem Hugging-Face-Token (unter „Einstellungen“) für deutlich mehr. Wenn viel los ist, kann es 1–3 Minuten dauern. Das Ergebnis landet als neues Foto in der Leiste und lässt sich in 4K sichern.</p>
       <p class="note">Fair bleiben: Zeig auf Vinted immer auch echte Fotos vom Teil.</p>
     </div>
   </details>
@@ -206,10 +210,10 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
       </form>
       <button type="button" class="primary" id="btnAI" style="font-size:16px;min-height:50px">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
-        <span id="btnAILabel">Mit Claude schreiben</span>
+        <span id="btnAILabel">Mit KI schreiben</span>
       </button>
       <button type="button" id="btnTpl">Schnelle Vorlage ohne KI</button>
-      <p class="note" id="aiNote">Claude schaut sich deine Fotos an, ergänzt Farbe, Stil und Material und schätzt Preis und Kategorie. Kostet ca. 1 Cent (Key unter „Einstellungen“). Die Vorlage ist kostenlos.</p>
+      <p class="note" id="aiNote">Die KI (Google Gemini, kostenlos) schaut sich deine Fotos an, ergänzt Farbe, Stil und Material und schätzt Preis und Kategorie. Einmal einen Gratis-Key unter „Einstellungen“ eintragen. Die Vorlage geht auch ohne Key.</p>
       <div class="out" id="out" hidden>
         <div class="ohead"><b>Titel<small id="tCount"></small></b><button type="button" class="copy" data-copy="t">Kopieren</button></div>
         <label class="field"><input id="oTitle" aria-label="Titel"></label>
@@ -226,11 +230,14 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   <details id="dSettings">
     <summary>Einstellungen <span class="count" id="keyInfo"></span></summary>
     <div class="body">
-      <p class="note">Die Keys werden nur auf diesem Gerät gespeichert und gehen direkt an den jeweiligen Dienst. Ohne Keys funktionieren Freisteller, Hintergründe, 4K-Export und die Text-Vorlage trotzdem, kostenlos.</p>
-      <label class="field">fal.ai-Key für Tragebilder (ca. 7 Cent pro Bild)<input id="kFal" type="password" autocomplete="off" placeholder="z. B. 1a2b3c…:4d5e6f…"></label>
-      <p class="note">Key holen: <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener" style="color:var(--accent)">fal.ai/dashboard/keys</a></p>
-      <label class="field">Claude-Key für Anzeigentext (ca. 1 Cent pro Anzeige)<input id="kClaude" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
-      <p class="note">Key holen: <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" style="color:var(--accent)">console.anthropic.com</a></p>
+      <p class="note">Alles hier ist kostenlos. Die Keys werden nur auf diesem Gerät gespeichert und gehen direkt an den jeweiligen Dienst. Jeder der 5 Nutzer trägt am besten seine eigenen ein, dann hat jeder sein eigenes Gratis-Kontingent.</p>
+      <label class="field">Google-Key für KI-Text (kostenlos)<input id="kGemini" type="password" autocomplete="off" placeholder="AIza…"></label>
+      <p class="note">So geht's: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">aistudio.google.com/apikey</a> öffnen, mit Google anmelden, „API-Schlüssel erstellen“, kopieren, hier einfügen.</p>
+      <label class="field">Hugging-Face-Token für mehr Tragebilder (kostenlos, optional)<input id="kHf" type="password" autocomplete="off" placeholder="hf_…"></label>
+      <p class="note">Kostenloses Konto auf <a href="https://huggingface.co/join" target="_blank" rel="noopener" style="color:var(--accent)">huggingface.co</a>, dann unter <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" style="color:var(--accent)">Settings → Access Tokens</a> einen „Read“-Token erstellen.</p>
+      <details style="background:var(--bg)"><summary>Optional: Profi-Tragebilder (kostenpflichtig)</summary><div class="body">
+        <label class="field">fal.ai-Key (ca. 8 Cent pro Bild, schneller und schärfer)<input id="kFal" type="password" autocomplete="off" placeholder="leer lassen = kostenlos"></label>
+      </div></details>
       <button type="button" id="btnKeys">Speichern</button>
     </div>
   </details>
@@ -481,6 +488,9 @@ function draw() {
   $('strip').hidden = !st.photos.length; $('btnSave').disabled = !has;
   $('btnTryon').disabled = !(st.model && has && !p.ai);
   syncControls();
+  $('btnNew').hidden = !st.photos.length;
+  const sig = has ? p.id + ':' + !!p.cut + ':' + p.s.color + ':' + (st.bgImage?.src || '') : '';
+  if (sig !== lastPrev) { lastPrev = sig; previews(p); }
   if (!has) { renderStrip(); $('dimInfo').textContent = ''; return; }
   cancelAnimationFrame(drawT);
   drawT = requestAnimationFrame(() => {
@@ -501,7 +511,7 @@ function renderStrip() {
     const d = document.createElement('div'); d.className = 'th';
     const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.setAttribute('aria-pressed', p === st.cur); b.setAttribute('aria-label', 'Foto ' + (i + 1));
     const im = document.createElement('img'); im.alt = ''; im.src = p.thumb || p.img?.src || ''; b.appendChild(im);
-    b.onclick = () => { st.cur = p; st.before = false; draw(); };
+    b.onclick = () => { st.cur = p; st.before = false; draw(); const on = document.querySelector('.type[aria-pressed="true"]'); on?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); };
     const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Foto ' + (i + 1) + ' entfernen');
     x.onclick = () => { st.photos.splice(st.photos.indexOf(p), 1); if (st.cur === p) st.cur = st.photos[Math.min(i, st.photos.length - 1)] || null; draw(); };
     d.append(b, x);
@@ -542,7 +552,7 @@ function buildBgTypes() {
   for (const b of BGS) {
     const el = document.createElement(b.color || b.file ? 'label' : 'button');
     el.className = 'btn type'; el.dataset.bg = b.id; if (!b.color && !b.file) el.type = 'button';
-    const sw = document.createElement('i'); sw.style.background = b.sw || b.id; el.appendChild(sw);
+    const sw = document.createElement('i'); sw.style.background = b.sw || b.id; el.appendChild(sw); b.el = sw;
     el.appendChild(document.createTextNode(b.name));
     if (b.color) { const inp = document.createElement('input'); inp.type = 'color'; inp.value = DEF.color; inp.setAttribute('aria-label', 'Eigene Farbe'); inp.oninput = () => { if (st.cur) { st.cur.s.color = inp.value; sw.style.background = inp.value; setBg('custom'); } }; el.appendChild(inp); }
     else if (b.file) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('aria-label', 'Eigenes Hintergrundbild'); inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { st.bgImage = await loadImg(URL.createObjectURL(f)); sw.style.background = `center/cover url(${st.bgImage.src})`; setBg('image'); } catch (e) { toast(e.message, true); } inp.value = ''; }; el.appendChild(inp); }
@@ -550,6 +560,30 @@ function buildBgTypes() {
     box.appendChild(el);
   }
 }
+// Live-Vorschau: dein Teil auf jedem Hintergrund
+function previews(p) {
+  for (const b of BGS) {
+    if (!b.el) continue;
+    let url = null;
+    if (p && p.kind !== 'tryon') {
+      if (b.id === 'orig') url = p.thumbOrig || (p.thumbOrig = (() => { const c = canvas(80, 100), x = c.getContext('2d'), { w, h } = dims(p.img), k = Math.max(80 / w, 100 / h); x.drawImage(p.img, (80 - w * k) / 2, (100 - h * k) / 2, w * k, h * k); return c.toDataURL('image/jpeg', .8); })());
+      else if (p.cut && (b.id !== 'image' || st.bgImage)) {
+        p.prev = p.prev || {};
+        const key = b.id + (b.id === 'custom' ? p.s.color : '') + (b.id === 'image' ? st.bgImage.src : '');
+        if (!p.prev[key]) {
+          const c = canvas(160, 200), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+          paintBg(x, { ...p.s, bg: b.id }, 160, 200);
+          const k = Math.min(160 * .8 / p.cut.width, 200 * .8 / p.cut.height), dw = p.cut.width * k, dh = p.cut.height * k;
+          drawGarment(x, p.cut, 80, 100 + 4, dw, dh, 0, true, 1);
+          p.prev[key] = c.toDataURL('image/jpeg', .8);
+        }
+        url = p.prev[key];
+      }
+    }
+    b.el.style.background = url ? `center/cover url(${url})` : (b.id === 'custom' && p ? p.s.color : b.id === 'image' && st.bgImage ? `center/cover url(${st.bgImage.src})` : (b.sw || b.id));
+  }
+}
+let lastPrev = null;
 async function addFiles(files) {
   const list = [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name));
   for (const f of list) {
@@ -561,7 +595,7 @@ async function addFiles(files) {
 function bindRange(id, key, unit) { $(id).addEventListener('input', () => { if (!st.cur) return; st.cur.s[key] = +$(id).value; draw(); }); }
 
 /* ---------- Einstellungen (Keys bleiben nur auf diesem Gerät) ---------- */
-const KEYS = { fal: 'rs-fal-key', claude: 'rs-claude-key' };
+const KEYS = { fal: 'rs-fal-key', hf: 'rs-hf-token', gemini: 'rs-gemini-key' };
 const getKey = k => { try { return localStorage.getItem(KEYS[k]) || ''; } catch { return ''; } };
 const setKey = (k, v) => { try { v ? localStorage.setItem(KEYS[k], v) : localStorage.removeItem(KEYS[k]); } catch {} };
 
@@ -581,6 +615,33 @@ async function urlToImg(u) {
   if (u.startsWith('data:')) return loadImg(u);
   const r = await fetch(u); const b = await r.blob(); return loadImg(URL.createObjectURL(b));
 }
+// Kostenlos: öffentliche KI-Spaces auf Hugging Face (Gratis-GPU-Kontingent pro Tag)
+let gradio = null;
+async function hfSpace(space) {
+  if (!gradio) gradio = import('./vendor/gradio/browser.js');
+  const { Client } = await gradio, tok = getKey('hf');
+  return Client.connect(space, tok ? { token: tok } : {});
+}
+async function fileToImg(f) {
+  const u = typeof f === 'string' ? f : (f?.url || f?.path);
+  if (!u) throw new Error('Kein Bild zurückbekommen.');
+  return urlToImg(u);
+}
+const quotaMsg = e => {
+  const m = String(e?.message || e || '');
+  if (/quota|GPU|exceeded/i.test(m)) return 'Das Gratis-Kontingent ist für heute aufgebraucht. Trag unter „Einstellungen“ einen kostenlosen Hugging-Face-Token ein, dann bekommst du mehr, oder versuch es morgen wieder.';
+  if (/sleep|paused|building|not found|404/i.test(m)) return 'Der Gratis-Dienst schläft gerade oder ist nicht erreichbar. Versuch es in ein paar Minuten nochmal.';
+  return 'Gratis-KI: ' + (m.slice(0, 160) || 'unbekannter Fehler');
+};
+async function tryonFree(personBlob, garmentBlob) {
+  // IDM-VTON: kostenlose Space mit Gratis-GPU, tauscht Oberteile und Jacken
+  try {
+    busy('Gratis-KI zieht das Teil an… Kann 1–3 Min. dauern, wenn viel los ist.');
+    const c = await hfSpace('yisol/IDM-VTON');
+    const r = await c.predict('/tryon', [{ background: personBlob, layers: [], composite: null }, garmentBlob, 'clothing item', true, true, 30, Math.floor(Math.random() * 1e6)]);
+    return await fileToImg(r.data[0]);
+  } catch (e) { console.warn(e); throw new Error(quotaMsg(e)); }
+}
 async function makeTryon() {
   const p = st.cur; if (!p || !st.model) return;
   const btn = $('btnTryon'); btn.disabled = true; fmtStatus($('tryStatus'), '');
@@ -590,16 +651,23 @@ async function makeTryon() {
     const g = canvas(1200, 1500), gx = g.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, 1200, 1500);
     const src = p.cut || scaledCanvas(p.img, 1500), k = Math.min(1100 / src.width, 1400 / src.height);
     gx.drawImage(src, (1200 - src.width * k) / 2, (1500 - src.height * k) / 2, src.width * k, src.height * k);
-    busy('KI zieht das Teil an… (ca. 20–40 Sek.)');
-    const res = await fal('fal-ai/fashn/tryon/v1.6', {
-      model_image: scaledCanvas(st.model, 1536).toDataURL('image/jpeg', .92),
-      garment_image: g.toDataURL('image/jpeg', .92),
-      category: st.cat, mode: 'quality', garment_photo_type: 'flat-lay', output_format: 'png', sync_mode: true, num_samples: 1,
-    });
-    const url = res.images?.[0]?.url; if (!url) throw new Error('fal.ai hat kein Bild geliefert.');
-    let img = await urlToImg(url);
-    // Auflösung mit KI verdoppeln (Real-ESRGAN), damit 4K sauber aussieht; klappt das nicht, bleibt das Original
-    try { busy('Bringe das Bild auf 4K…'); const up = await fal('fal-ai/esrgan', { image_url: url, scale: 2, sync_mode: true }); const u2 = up.image?.url || up.images?.[0]?.url; if (u2) img = await urlToImg(u2); } catch (e) { console.warn('Upscale übersprungen', e); }
+    let img;
+    if (st.cat !== 'tops' && !getKey('fal')) throw new Error('Kostenlos klappt das Tauschen nur bei Oberteilen und Jacken. Hosen und Kleider gehen nur mit dem optionalen Profi-Key.');
+    if (getKey('fal')) {
+      // Optionaler Profi-Weg (kostenpflichtig), nur wenn ein fal.ai-Key eingetragen ist
+      busy('KI zieht das Teil an… (ca. 20–40 Sek.)');
+      const res = await fal('fal-ai/fashn/tryon/v1.6', {
+        model_image: scaledCanvas(st.model, 1536).toDataURL('image/jpeg', .92),
+        garment_image: g.toDataURL('image/jpeg', .92),
+        category: st.cat, mode: 'quality', garment_photo_type: 'flat-lay', output_format: 'png', sync_mode: true, num_samples: 1,
+      });
+      const url = res.images?.[0]?.url; if (!url) throw new Error('fal.ai hat kein Bild geliefert.');
+      img = await urlToImg(url);
+    } else {
+      const personBlob = await toBlob(scaledCanvas(st.model, 1024), 'image/jpeg', .92);
+      const garmentBlob = await toBlob(g, 'image/jpeg', .92);
+      img = await tryonFree(personBlob, garmentBlob);
+    }
     const t = { id: ++st.seq, kind: 'photo', ai: true, name: p.name + '_tragebild', img, cut: null, s: { ...DEF, bg: 'orig', sharp: 20 } };
     st.photos.push(t); st.cur = t; draw();
     fmtStatus($('tryStatus'), 'Fertig. Das Tragebild ist jetzt in deiner Leiste.', 'ok');
@@ -678,23 +746,24 @@ function showText(r) {
   info.hidden = !info.children.length; countTitle();
 }
 const countTitle = () => $('tCount').textContent = ` · ${$('oTitle').value.length} Zeichen`;
-async function claudeJSON(prompt, images) {
-  const key = getKey('claude'); if (!key) throw { code: 'nokey' };
-  const content = [];
-  for (const b of images || []) { const d = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b); }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d.split(',')[1] } }); }
-  content.push({ type: 'text', text: prompt });
+async function geminiJSON(prompt, images) {
+  const key = getKey('gemini'); if (!key) throw { code: 'nokey' };
+  const parts = [];
+  for (const b of images || []) { const d = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b); }); parts.push({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] } }); }
+  parts.push({ text: prompt });
   let r;
-  try { r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 1200, messages: [{ role: 'user', content }] }) }); }
+  try { r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.7 } }) }); }
   catch { throw { code: 'net' }; }
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) throw { code: 'badkey' };
+  if (r.status === 400 && /API key/i.test(j.error?.message || '') || r.status === 403) throw { code: 'badkey' };
+  if (r.status === 429) throw { code: 'quota' };
   if (!r.ok) throw { code: 'api', message: j.error?.message };
-  const t = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), a = t.indexOf('{'), z = t.lastIndexOf('}');
-  return JSON.parse(t.slice(a, z + 1));
+  const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''), x = t.indexOf('{'), z = t.lastIndexOf('}');
+  return JSON.parse(t.slice(x, z + 1));
 }
 async function aiText() {
-  if (!getKey('claude')) { $('dSettings').open = true; $('kClaude').focus(); return toast('Trag zuerst deinen Claude-Key unter „Einstellungen“ ein, oder nimm die Vorlage.'); }
-  const btn = $('btnAI'), lab = $('btnAILabel'); btn.disabled = true; lab.textContent = 'Claude denkt nach…';
+  if (!getKey('gemini')) { $('dSettings').open = true; $('kGemini').focus(); return toast('Trag einmal deinen kostenlosen Google-Key unter „Einstellungen“ ein, oder nimm die Vorlage.'); }
+  const btn = $('btnAI'), lab = $('btnAILabel'); btn.disabled = true; lab.textContent = 'KI schreibt…';
   try {
     const d = form(), known = Object.entries(d).filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k}: ${v}`).join('\n') || '(keine Angaben)';
     const ton = { locker: 'locker und freundlich, wenige Emojis', emoji: 'trendig mit passenden Emojis', kurz: 'kurz und sachlich, ohne Emojis' }[st.ton];
@@ -716,13 +785,13 @@ Antworte NUR mit JSON:
 "hashtags":["8 bis 12 Hashtags ohne #, klein, ohne Leerzeichen"],
 "kategorie":"passende Vinted-Kategorie, z. B. Herren > Kleidung > Pullover",
 "preis":{"min":Zahl,"max":Zahl,"hinweis":"ein kurzer Satz, als grobe Schätzung"}}`;
-    const r = await claudeJSON(prompt, images);
+    const r = await geminiJSON(prompt, images);
     if (!r || typeof r !== 'object' || !r.titel) throw { code: 'bad' };
     showText(r);
   } catch (e) {
-    const m = { badkey: 'Der Claude-Key stimmt nicht. Bitte unter „Einstellungen“ prüfen.', net: 'Keine Verbindung zu Claude. Internet prüfen.', api: 'Claude: ' + (e?.message || 'Fehler') }[e?.code];
-    toast(m || 'Claude hat gerade nicht geantwortet. Nimm die Vorlage oder versuch es nochmal.', true);
-  } finally { btn.disabled = false; lab.textContent = 'Mit Claude schreiben'; }
+    const m = { badkey: 'Der Google-Key stimmt nicht. Bitte unter „Einstellungen“ prüfen.', quota: 'Gratis-Limit kurz erreicht. Warte eine Minute und versuch es nochmal.', net: 'Keine Verbindung zur KI. Internet prüfen.', api: 'KI: ' + (e?.message || 'Fehler') }[e?.code];
+    toast(m || 'Die KI hat gerade nicht geantwortet. Nimm die Vorlage oder versuch es nochmal.', true);
+  } finally { btn.disabled = false; lab.textContent = 'Mit KI schreiben'; }
 }
 async function copy(text, btn) {
   try { await navigator.clipboard.writeText(text); }
@@ -742,6 +811,25 @@ function init() {
   bindRange('rSize', 'size'); bindRange('rBright', 'bright'); bindRange('rContrast', 'contrast'); bindRange('rSharp', 'sharp');
   $('cShadow').onchange = () => { if (st.cur) { st.cur.s.shadow = $('cShadow').checked; draw(); } };
   document.querySelectorAll('#sRes button').forEach(b => b.onclick = () => { if (st.cur) { st.cur.s.res = b.dataset.v; draw(); } });
+  $('btnAuto').onclick = () => {
+    const p = st.cur; if (!p) return toast('Lade zuerst ein Foto hoch.');
+    const c = scaledCanvas(p.img, 256), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, hist = new Array(256).fill(0); let n = 0, sum = 0;
+    for (let i = 0; i < d.length; i += 4) { const l = Math.round(.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]); hist[l]++; n++; sum += l; }
+    const pct = q => { let acc = 0; for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= q * n) return i; } return 255; };
+    const lo = pct(.01), hi = pct(.99), mean = sum / n, clamp = (v, a, b) => Math.round(Math.max(a, Math.min(b, v)));
+    p.s.bright = clamp(100 * 128 / Math.max(40, mean), 90, 125);
+    p.s.contrast = clamp(100 * 225 / Math.max(60, hi - lo), 100, 125);
+    p.s.sharp = Math.max(p.s.sharp, 40);
+    draw(); toast(`Licht ${p.s.bright} %, Kontrast ${p.s.contrast} %`);
+  };
+  let newArmed = 0;
+  $('btnNew').onclick = () => {
+    if (Date.now() - newArmed > 3000) { newArmed = Date.now(); $('btnNew').textContent = 'Sicher? Tippen'; setTimeout(() => $('btnNew').textContent = 'Neues Teil', 3000); return; }
+    st.photos = []; st.cur = null; newArmed = 0; $('btnNew').textContent = 'Neues Teil';
+    $('form').reset(); try { localStorage.removeItem('rs-form'); } catch {}
+    $('out').hidden = true; fmtStatus($('bgStatus'), ''); fmtStatus($('tryStatus'), '');
+    scrollTo({ top: 0, behavior: 'smooth' }); draw(); toast('Bereit für das nächste Teil. Dein Personenfoto bleibt gespeichert.');
+  };
   $('btnApplyAll').onclick = async () => {
     const p = st.cur; if (!p || p.kind === 'tryon') return toast('Wähl zuerst ein normales Foto aus.');
     const s = p.s; let i = 0;
@@ -781,9 +869,9 @@ function init() {
   draw();
 
   // Einstellungen
-  const keyInfo = () => { const n = [getKey('fal') && 'Tragebild', getKey('claude') && 'KI-Text'].filter(Boolean); $('keyInfo').textContent = n.length ? n.join(' + ') + ' aktiv' : 'KI-Keys'; };
-  $('kFal').value = getKey('fal'); $('kClaude').value = getKey('claude'); keyInfo();
-  $('btnKeys').onclick = () => { setKey('fal', $('kFal').value.trim()); setKey('claude', $('kClaude').value.trim()); keyInfo(); toast('Gespeichert.'); };
+  const keyInfo = () => { $('keyInfo').textContent = getKey('gemini') ? 'KI-Text aktiv' : 'Gratis-Keys'; };
+  $('kFal').value = getKey('fal'); $('kGemini').value = getKey('gemini'); $('kHf').value = getKey('hf'); keyInfo();
+  $('btnKeys').onclick = () => { setKey('fal', $('kFal').value.trim()); setKey('gemini', $('kGemini').value.trim()); setKey('hf', $('kHf').value.trim()); keyInfo(); toast('Gespeichert.'); };
   document.querySelectorAll('#sCat button').forEach(b => b.onclick = () => { st.cat = b.dataset.v; syncControls(); });
   try { const m = localStorage.getItem('rs-model'); if (m) loadImg(m).then(img => { st.model = img; $('modelThumb').src = m; $('modelThumb').hidden = false; draw(); }); } catch {}
 }
