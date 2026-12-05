@@ -230,7 +230,7 @@ let modelP = null;
 function loadScript(src) { return new Promise((ok, no) => { if (window.ort) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('KI-Bibliothek nicht erreichbar')); document.head.appendChild(s); }); }
 async function loadModel() {
   await loadScript(ORT_SRC);
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1; ort.env.wasm.simd = true; ort.env.wasm.proxy = false;
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1; ort.env.wasm.simd = true; ort.env.wasm.proxy = true;
   ort.env.wasm.wasmPaths = new URL('./', location.href).href;
   const buf = new Uint8Array(MODEL_SIZE); let off = 0;
   for (let i = 0; i < MODEL_CHUNKS; i++) {
@@ -312,8 +312,14 @@ function keyMask(img) {
   const soft = canvas(W, H), sx = soft.getContext('2d'); sx.filter = 'blur(1px)'; sx.drawImage(mc, 0, 0);
   return soft;
 }
-async function cutout(p) {
-  if (p.cut) return;
+function cutout(p) {
+  if (p.cut) return Promise.resolve();
+  return p.cutP || (p.cutP = cutoutRun(p).catch(e => { p.cutP = null; throw e; }));
+}
+// Schon beim Hochladen im Hintergrund freistellen, damit es beim Tippen auf den Knopf fast fertig ist
+let preChain = Promise.resolve();
+function prework(p) { preChain = preChain.then(() => st.photos.includes(p) ? cutout(p) : null).catch(e => console.warn('vorab', e)); }
+async function cutoutRun(p) {
   const src = scaledCanvas(p.img, 2200);
   let mask;
   try { mask = await aiMask(src); }
@@ -538,9 +544,10 @@ async function tryShare() {
 
 /* ---------- Ablauf: ein Knopf ---------- */
 function setProgress(text, frac) { $('busy').hidden = !text; if (text) { $('busyText').textContent = text; $('meterBar').style.width = Math.round((frac || 0) * 100) + '%'; } }
-function busy(text, frac) { if (text) { $('busy').hidden = false; $('busyText').textContent = (go.prefix || '') + text; if (frac != null) $('meterBar').style.width = Math.round(frac * 100) + '%'; } }
+function busy(text, frac) { if (text && go.running) { $('busy').hidden = false; $('busyText').textContent = (go.prefix || '') + text; if (frac != null) $('meterBar').style.width = Math.round(frac * 100) + '%'; } }
 function notice(msg) { $('notice').hidden = !msg; $('notice').textContent = msg || ''; }
 async function go() {
+  go.running = true;
   if (!st.photos.length) return;
   $('go').disabled = true; notice('');
   st.results.forEach(r => URL.revokeObjectURL(r.url)); st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true;
@@ -582,7 +589,7 @@ async function go() {
     notice([...notes].join(' '));
     await makeText();
   } catch (e) { console.error(e); toast('Etwas ist schiefgelaufen: ' + (e.message || e), true); }
-  finally { setProgress(null); go.prefix = ''; $('go').disabled = false; $('btnNew').hidden = !st.photos.length; }
+  finally { go.running = false; setProgress(null); go.prefix = ''; $('go').disabled = false; $('btnNew').hidden = !st.photos.length; }
 }
 function handleGemErr(e, notes) {
   console.warn('Gemini', e);
@@ -668,7 +675,7 @@ function renderThumbs() {
 }
 async function addFiles(files) {
   for (const f of [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))) {
-    try { const img = await loadImg(URL.createObjectURL(f)); st.photos.push({ id: ++st.seq, name: f.name.replace(/\.[^.]+$/, '').slice(0, 30) || 'foto', img, cut: null }); }
+    try { const img = await loadImg(URL.createObjectURL(f)), p = { id: ++st.seq, name: f.name.replace(/\.[^.]+$/, '').slice(0, 30) || 'foto', img, cut: null }; st.photos.push(p); prework(p); }
     catch (e) { toast(e.message, true); }
   }
   renderThumbs();
