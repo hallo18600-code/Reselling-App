@@ -6,7 +6,9 @@ Web-App für Vinted-Reselling. Läuft direkt im Browser, am Handy und am PC, ohn
 
 ## So geht's
 
-1. Fotos vom Teil hinzufügen (optional: Foto einer Person für ein Tragebild)
+1. Fotos vom Teil hinzufügen
+2. Hintergrund antippen (Teppich, Beton, Holz, Marmor)
+3. Tragebild antippen: Mann oder Frau, eine Vorlage, ein eigenes Foto oder „Ohne Tragebild“
 2. Hintergrund wählen: Beton, Studio, Holz oder Leinen
 3. „4K-Fotos erstellen“ drücken
 4. „Alle in Fotos sichern“ und den fertigen Anzeigentext kopieren

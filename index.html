@@ -56,12 +56,23 @@ button:disabled{opacity:.45;cursor:default}
 .person .t{flex:1;font-size:14px}
 .person .t b{display:block}
 .person .t span{color:var(--muted);font-size:13px}
+.gseg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.gseg button{min-height:40px;font-weight:700}
+.gseg button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:rgba(60,255,143,.08)}
+.people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (min-width:520px){.people{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pp{position:relative;padding:0;min-height:0;border-radius:12px;overflow:hidden;aspect-ratio:4/5;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:600;text-align:center;color:var(--muted)}
+.pp img{width:100%;height:100%;object-fit:cover;display:block}
+.pp[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.pp[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#04140b;font-weight:800;display:grid;place-items:center;font-size:13px}
+.pp input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .cats button{min-height:36px;padding:6px 8px;font-size:13px;font-weight:600}
 .cats button.on{border-color:var(--accent);color:var(--accent)}
 .looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.look{display:grid;gap:6px;justify-items:center;padding:8px 6px;min-height:0;font-size:13px}
-.look i{display:block;width:100%;aspect-ratio:1;border-radius:8px;background-size:cover;background-position:center}
+.look{display:grid;gap:6px;justify-items:stretch;text-align:center;padding:8px 6px;min-height:0;font-size:13px}
+.look{width:100%}
+.look i{display:block;width:58px;height:58px;margin:0 auto;border-radius:8px;background-size:cover;background-position:center}
 .look[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:rgba(60,255,143,.08)}
 .progress{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;gap:14px;align-items:center}
 .ring{width:30px;height:30px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite;flex:none}
@@ -114,18 +125,16 @@ a{color:var(--accent)}
   </label>
   <div class="thumbs" id="thumbs" hidden></div>
 
-  <div class="person">
-    <img id="personImg" alt="Person" hidden><div class="ph" id="personPh"></div>
-    <div class="t"><b>Tragebild (optional)</b><span id="personTxt">Foto einer Person. Sie bekommt dein Teil an.</span></div>
-    <label class="btn upload ghost" id="personBtnLbl"><span id="personBtn">Wählen</span><input type="file" id="upPerson" accept="image/*"></label>
-    <button type="button" class="ghost" id="personDel" hidden aria-label="Person entfernen">×</button>
-  </div>
+  <p class="label">1. Hintergrund wählen</p>
+  <div class="looks" id="looks" role="group" aria-label="Hintergrund"></div>
+
+  <p class="label">2. Tragebild wählen</p>
+  <div class="gseg" role="group" aria-label="Mann oder Frau"><button type="button" data-g="m" aria-pressed="true">Mann</button><button type="button" data-g="w" aria-pressed="false">Frau</button></div>
+  <div class="people" id="people" role="group" aria-label="Tragebild"></div>
   <div class="cats" id="cats" role="group" aria-label="Art des Teils" hidden>
     <button type="button" data-cat="upper">Oberteil / Jacke</button><button type="button" data-cat="lower">Hose / Rock</button><button type="button" data-cat="dress">Kleid</button>
   </div>
 
-  <p class="label">Hintergrund</p>
-  <div class="looks" id="looks" role="group" aria-label="Hintergrund"></div>
 
   <button class="primary" id="go" type="button" disabled>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
@@ -172,16 +181,19 @@ const ORT_SRC = 'ort.min.js';
 const MODEL_CHUNKS = 11, MODEL_SIZE = 44342436, RES = 1024;
 const OUT_W = 2160, OUT_H = 2700; // 4K bei 4:5
 const $ = id => document.getElementById(id);
-const st = { photos: [], seq: 0, person: null, look: 'beton', results: [], cat: 'upper' };
+const st = { photos: [], seq: 0, person: null, pick: null, gender: 'm', look: null, results: [], cat: 'upper' };
 const KEYS = { gemini: 'rs-gemini-key', hf: 'rs-hf-token' };
 const getKey = k => { try { return localStorage.getItem(KEYS[k]) || ''; } catch { return ''; } };
 const setKey = (k, v) => { try { v ? localStorage.setItem(KEYS[k], v) : localStorage.removeItem(KEYS[k]); } catch {} };
 const LOOKS = [
-  { id: 'beton', name: 'Beton', prompt: 'a raw grey polished concrete floor with subtle natural texture, tiny pores and faint stains', sw: 'radial-gradient(circle at 35% 30%,#d2cfc9,#a9a59e)' },
-  { id: 'studio', name: 'Studio', prompt: 'a seamless light grey photo studio paper backdrop', sw: 'linear-gradient(#f4f3f1,#d9d6d0)' },
-  { id: 'holz', name: 'Holz', prompt: 'light natural oak wooden floorboards', sw: 'repeating-linear-gradient(90deg,#d8b98f 0 14px,#c9a77a 14px 15px)' },
-  { id: 'leinen', name: 'Leinen', prompt: 'a crisp white linen bedsheet with soft natural folds', sw: 'repeating-linear-gradient(0deg,#ece7de 0 2px,#f3efe8 2px 4px)' },
+  { id: 'teppich', name: 'Teppich', prompt: 'the soft light grey shaggy carpet shown in image 2' },
+  { id: 'beton', name: 'Beton', prompt: 'the warm grey concrete surface shown in image 2' },
+  { id: 'holz', name: 'Holz', prompt: 'the natural oak wood surface shown in image 2' },
+  { id: 'marmor', name: 'Marmor', prompt: 'the light white marble surface shown in image 2' },
 ];
+const PEOPLE = { m: [1, 2, 3, 4, 5, 6].map(i => 'm' + i), w: [1, 2, 3, 4, 5].map(i => 'w' + i) };
+const bgCache = {};
+function bgImg(id) { return bgCache[id] || (bgCache[id] = loadImg('bg/' + id + '.jpg').catch(e => { delete bgCache[id]; throw e; })); }
 function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, err ? 5000 : 2400); }
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 const dims = i => ({ w: i.naturalWidth || i.width, h: i.naturalHeight || i.height });
@@ -273,14 +285,58 @@ function keyMask(img) {
 }
 async function cutout(p) {
   if (p.cut) return;
-  const src = scaledCanvas(p.img, 4096);
-  let mask, viaAI = true;
+  const src = scaledCanvas(p.img, 2000);
+  let mask;
   try { mask = await aiMask(src); }
-  catch (e) { console.warn(e); viaAI = false; mask = keyMask(src); }
-  const c = canvas(src.width, src.height), x = c.getContext('2d');
-  x.drawImage(src, 0, 0); x.globalCompositeOperation = 'destination-in'; x.imageSmoothingQuality = 'high';
-  x.drawImage(mask, 0, 0, c.width, c.height);
-  p.cut = cropAlpha(c);
+  catch (e) { console.warn(e); mask = keyMask(src); }
+  busy('Verfeinere die Kanten…');
+  await new Promise(r => setTimeout(r, 20));
+  p.cut = cropAlpha(refineEdges(src, mask));
+}
+// Kanten in voller Auflösung nachziehen (Guided Filter am Foto) und Hintergrundfarbe aus den Rändern entfernen
+function boxBlur(a, W, H, r) {
+  const o = new Float32Array(W * H), t = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) { let s = 0; const row = y * W; for (let x = -r; x <= r; x++) s += a[row + Math.min(W - 1, Math.max(0, x))];
+    for (let x = 0; x < W; x++) { t[row + x] = s; s += a[row + Math.min(W - 1, x + r + 1)] - a[row + Math.max(0, x - r)]; } }
+  const n = (2 * r + 1) ** 2;
+  for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.min(H - 1, Math.max(0, y)) * W + x];
+    for (let y = 0; y < H; y++) { o[y * W + x] = s / n; s += t[Math.min(H - 1, y + r + 1) * W + x] - t[Math.max(0, y - r) * W + x]; } }
+  return o;
+}
+function refineEdges(src, mask) {
+  const W = src.width, H = src.height, N = W * H;
+  const sx = src.getContext('2d', { willReadFrequently: true }), im = sx.getImageData(0, 0, W, H), d = im.data;
+  const mc = canvas(W, H), mx = mc.getContext('2d', { willReadFrequently: true }); mx.imageSmoothingQuality = 'high'; mx.drawImage(mask, 0, 0, W, H);
+  const md = mx.getImageData(0, 0, W, H).data;
+  const I = new Float32Array(N), P = new Float32Array(N), A = new Float32Array(N), B = new Float32Array(N);
+  for (let i = 0; i < N; i++) { I[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255; P[i] = md[i * 4 + 3] / 255; }
+  const r = Math.max(3, Math.round(Math.max(W, H) / 380)), eps = 2e-3;
+  {
+    const mI = boxBlur(I, W, H, r), mP = boxBlur(P, W, H, r), t = new Float32Array(N);
+    for (let i = 0; i < N; i++) t[i] = I[i] * P[i];
+    const mIP = boxBlur(t, W, H, r);
+    for (let i = 0; i < N; i++) t[i] = I[i] * I[i];
+    const mII = boxBlur(t, W, H, r);
+    for (let i = 0; i < N; i++) { const a = (mIP[i] - mI[i] * mP[i]) / (mII[i] - mI[i] * mI[i] + eps); A[i] = a; B[i] = mP[i] - a * mI[i]; }
+  }
+  const mA = boxBlur(A, W, H, r), mB = boxBlur(B, W, H, r);
+  // nur im Kantenband ändern, innen voll und außen leer lassen
+  const band = boxBlur(P, W, H, Math.max(2, r >> 1));
+  const al = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let a = P[i];
+    if (band[i] > .01 && band[i] < .99) { const q = mA[i] * I[i] + mB[i]; a = Math.min(1, Math.max(0, (q - .5) * 1.25 + .5)); }
+    al[i] = a;
+  }
+  // Farbe der Randpixel aus dem sicheren Inneren holen (kein heller/dunkler Saum vom alten Hintergrund)
+  const solid = new Float32Array(N); for (let i = 0; i < N; i++) solid[i] = al[i] > .95 ? 1 : 0;
+  const rr = Math.max(2, r), sw = boxBlur(solid, W, H, rr), ch = [0, 1, 2].map(c => { const v = new Float32Array(N); for (let i = 0; i < N; i++) v[i] = d[i * 4 + c] * solid[i]; return boxBlur(v, W, H, rr); });
+  for (let i = 0; i < N; i++) {
+    const a = al[i];
+    if (a < .97 && a > 0 && sw[i] > .02) { const k = 1 - a; for (let c = 0; c < 3; c++) d[i * 4 + c] = d[i * 4 + c] * (1 - k) + (ch[c][i] / sw[i]) * k; }
+    d[i * 4 + 3] = a * 255;
+  }
+  const c = canvas(W, H); c.getContext('2d').putImageData(im, 0, 0); return c;
 }
 function cropAlpha(c) {
   const x = c.getContext('2d', { willReadFrequently: true }), d = x.getImageData(0, 0, c.width, c.height).data;
@@ -342,78 +398,12 @@ async function geminiJSON(prompt, images) {
 }
 
 const tagify = s => (s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
-const TEX = {
-  linen(x, W, H) {
-    x.fillStyle = '#e7e1d6'; x.fillRect(0, 0, W, H);
-    const r = rng(3), step = Math.max(2, W / 700);
-    x.globalAlpha = .05; for (let y = 0; y < H; y += step) { x.fillStyle = r() > .5 ? '#fff' : '#8a7f6c'; x.fillRect(0, y, W, step * .5); }
-    for (let i = 0; i < W; i += step * 1.3) { x.fillStyle = r() > .5 ? '#fff' : '#8a7f6c'; x.fillRect(i, 0, step * .4, H); }
-    x.globalAlpha = 1; light(x, W, H); vignette(x, W, H, .12); grain(x, W, H, .18);
-  },
-  wood(x, W, H) {
-    const r = rng(11), n = 5, pw = W / n, tones = ['#d6b68b', '#cfac7f', '#dabd95', '#c9a578', '#d3b287'];
-    for (let i = 0; i < n; i++) {
-      x.fillStyle = tones[i % tones.length]; x.fillRect(i * pw, 0, pw + 1, H);
-      x.strokeStyle = 'rgba(110,70,30,.10)'; x.lineWidth = Math.max(1, W / 900);
-      for (let k = 0; k < 26; k++) { const gx = i * pw + r() * pw; x.beginPath(); x.moveTo(gx, 0); for (let y = 0; y <= H; y += H / 12) x.lineTo(gx + Math.sin(y / H * 6 + k) * pw * .03 * r(), y); x.stroke(); }
-      x.fillStyle = 'rgba(70,40,15,.25)'; x.fillRect(i * pw - 1, 0, Math.max(1.5, W / 700), H);
-    }
-    light(x, W, H); vignette(x, W, H, .18); grain(x, W, H, .22);
-  },
-  concrete(x, W, H) {
-    x.fillStyle = '#c9c5be'; x.fillRect(0, 0, W, H);
-    const r = rng(5);
-    for (let i = 0; i < 90; i++) { const cx = r() * W, cy = r() * H, rad = (r() * .25 + .05) * W, g = x.createRadialGradient(cx, cy, 0, cx, cy, rad), t = r() > .5 ? '255,255,255' : '90,85,78'; g.addColorStop(0, `rgba(${t},.07)`); g.addColorStop(1, `rgba(${t},0)`); x.fillStyle = g; x.fillRect(0, 0, W, H); }
-    light(x, W, H); vignette(x, W, H, .16); grain(x, W, H, .35);
-  },
-  room(x, W, H) {
-    const fy = H * .66;
-    const wall = x.createLinearGradient(0, 0, 0, fy); wall.addColorStop(0, '#f1ede6'); wall.addColorStop(1, '#e3ddd3'); x.fillStyle = wall; x.fillRect(0, 0, W, fy);
-    const fl = x.createLinearGradient(0, fy, 0, H); fl.addColorStop(0, '#a98a66'); fl.addColorStop(1, '#c4a47c'); x.fillStyle = fl; x.fillRect(0, fy, W, H - fy);
-    x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(0, fy - H * .012, W, H * .012);
-    const sh = x.createLinearGradient(0, fy, 0, fy + H * .05); sh.addColorStop(0, 'rgba(0,0,0,.12)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = sh; x.fillRect(0, fy, W, H * .05);
-    const win = x.createLinearGradient(0, 0, W, 0); win.addColorStop(0, 'rgba(255,248,235,.25)'); win.addColorStop(.6, 'rgba(255,248,235,0)'); x.fillStyle = win; x.fillRect(0, 0, W, H);
-    vignette(x, W, H, .14); grain(x, W, H, .2);
-  },
-};
-function drawGarment(x, img, cx, cy, w, h, rot, shadow, alpha) {
-  x.save(); x.translate(cx, cy); x.rotate(rot * Math.PI / 180); x.globalAlpha = alpha;
-  if (shadow) { x.shadowColor = 'rgba(0,0,0,.18)'; x.shadowBlur = w * .04; x.shadowOffsetY = w * .015; }
-  x.drawImage(img, -w / 2, -h / 2, w, h); x.restore();
-}
 
-/* ---------- Realistischer Beton (kostenlos, auf dem Gerät) ---------- */
-function concrete(x, W, H) {
-  const r = rng(Math.floor(Math.random() * 1e6) + 1);
-  x.fillStyle = '#c3c0ba'; x.fillRect(0, 0, W, H);
-  // fraktales Rauschen: mehrere Ebenen grober bis feiner Flecken
-  const lw = Math.ceil(W / 3), lh = Math.ceil(H / 3), acc = canvas(lw, lh), ax = acc.getContext('2d');
-  ax.fillStyle = '#808080'; ax.fillRect(0, 0, lw, lh); ax.imageSmoothingEnabled = true; ax.imageSmoothingQuality = 'high';
-  for (let o = 0; o < 6; o++) {
-    const n = 3 * 2 ** o, g = canvas(n, Math.ceil(n * H / W)), gx = g.getContext('2d'), d = gx.createImageData(g.width, g.height);
-    for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (r() - .5) * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
-    gx.putImageData(d, 0, 0); ax.globalAlpha = .55 / (o * .6 + 1); ax.drawImage(g, 0, 0, lw, lh);
-  }
-  x.save(); x.imageSmoothingQuality = 'high'; x.globalCompositeOperation = 'overlay'; x.globalAlpha = .75; x.drawImage(acc, 0, 0, W, H); x.restore();
-  // Flecken und Poren
-  for (let i = 0; i < 14; i++) { const cx = r() * W, cy = r() * H, rad = (r() * .22 + .05) * W, g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, `rgba(70,64,56,${.05 + r() * .06})`); g.addColorStop(1, 'rgba(70,64,56,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
-  const pores = Math.round(W * H / 2600), pr = Math.max(1, W / 1400);
-  for (let i = 0; i < pores; i++) { x.fillStyle = `rgba(40,38,35,${.12 + r() * .25})`; x.beginPath(); x.arc(r() * W, r() * H, pr * (.5 + r() * 1.6), 0, 7); x.fill(); }
-  for (let i = 0; i < pores / 3; i++) { x.fillStyle = `rgba(255,255,255,${.08 + r() * .12})`; x.beginPath(); x.arc(r() * W, r() * H, pr * (.4 + r()), 0, 7); x.fill(); }
-  // Fensterlicht von links oben
-  const l = x.createLinearGradient(0, 0, W, H); l.addColorStop(0, 'rgba(255,250,240,.16)'); l.addColorStop(.55, 'rgba(255,250,240,0)'); l.addColorStop(1, 'rgba(0,0,0,.10)'); x.fillStyle = l; x.fillRect(0, 0, W, H);
-  vignette(x, W, H, .2); grain(x, W, H, .32);
-}
-function paintLook(x, look, W, H) {
-  if (look === 'beton') return concrete(x, W, H);
-  if (look === 'holz') return TEX.wood(x, W, H);
-  if (look === 'leinen') return TEX.linen(x, W, H);
-  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#f6f5f3'); g.addColorStop(1, '#dedad4'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  vignette(x, W, H, .12); grain(x, W, H, .14);
-}
-function composeLocal(cut, look) {
+async function composeLocal(cut, look) {
   const c = canvas(OUT_W, OUT_H), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
-  paintLook(x, look, OUT_W, OUT_H);
+  const bg = await bgImg(look), flip = Math.random() < .5;
+  x.save(); if (flip) { x.translate(OUT_W, 0); x.scale(-1, 1); } x.drawImage(bg, 0, 0, OUT_W, OUT_H); x.restore();
+  vignette(x, OUT_W, OUT_H, .12);
   const k = Math.min(OUT_W * .8 / cut.width, OUT_H * .8 / cut.height), w = cut.width * k, h = cut.height * k, cx = OUT_W / 2, cy = OUT_H / 2;
   // zwei Schatten: weicher Umgebungsschatten + enger Kontaktschatten, wie bei einem flach liegenden Teil
   x.save(); x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowBlur = OUT_W * .035; x.shadowOffsetX = OUT_W * .008; x.shadowOffsetY = OUT_W * .014; x.drawImage(cut, cx - w / 2, cy - h / 2, w, h); x.restore();
@@ -458,7 +448,7 @@ async function geminiImage(blobs, prompt) {
   }
   throw lastErr || { code: 'api' };
 }
-const productPrompt = look => `Professional photo for a second-hand fashion listing. Take the exact clothing item from the input photo and show it neatly laid flat on ${LOOKS.find(l => l.id === look).prompt}, photographed from directly above. Soft natural window daylight, realistic soft shadows where the fabric touches the ground, real camera photo, sharp fabric texture. Keep the item 100% identical: same colors, shape, print, logos, labels, text, fabric and any signs of wear or flaws. Do not add other objects, hands, people, text or watermarks. Center the item with some margin. Portrait 4:5.`;
+const productPrompt = look => `Professional photo for a second-hand fashion listing. Take the exact clothing item from image 1 and show it neatly laid flat on ${LOOKS.find(l => l.id === look).prompt}, photographed from directly above. Soft natural window daylight, realistic soft shadows where the fabric touches the ground, real camera photo, sharp fabric texture. Keep the item 100% identical: same colors, shape, print, logos, labels, text, fabric and any signs of wear or flaws. Do not add other objects, hands, people, text or watermarks. Center the item with some margin. Portrait 4:5.`;
 const tryonPrompt = `Image 1 shows a person. Image 2 shows a clothing item. Create a photorealistic photo of the SAME person from image 1 (same face, hair, body, pose, background and lighting) now wearing the clothing item from image 2, replacing the matching piece they currently wear (a jacket replaces their jacket or top, trousers replace trousers). Keep the clothing item exactly as in image 2: same color, fabric, print, logos and details. Natural fit with realistic folds and shadows. It must look like a real smartphone photo, not AI generated. No text or watermarks. Portrait 4:5.`;
 
 /* ---------- Kostenloses Tragebild: Hugging-Face-Spaces (FitDiT, sonst Leffa, sonst IDM-VTON) ---------- */
@@ -487,7 +477,7 @@ const TRYON_SPACES = [
   { name: 'FitDiT', cats: ['upper', 'lower', 'dress'], async run(person, garment, cat) {
     const c = await hfSpace('BoyuanJiang/FitDiT');
     const m = await c.predict('/generate_mask', [person, { upper: 'Upper-body', lower: 'Lower-body', dress: 'Dresses' }[cat], 0, 0, 0, 0]);
-    const r = await c.predict('/process', [person, garment, m.data[0], m.data[1], 20, 2, -1, 1, '1152x1536']);
+    const r = await c.predict('/process', [person, garment, m.data[0], m.data[1], 20, 2, -1, 1, '1536x2048']);
     return fileToImg(r.data[0]);
   } },
   { name: 'Leffa', cats: ['upper', 'lower', 'dress'], async run(person, garment, cat) {
@@ -504,10 +494,10 @@ const TRYON_SPACES = [
 async function tryonFree(p, notes, prefix, frac) {
   if (!p.cut) { setProgress(prefix + 'Stelle das Teil frei…', frac); try { await cutout(p); } catch {} }
   // Teil freigestellt auf Weiß, so erkennen die Modelle es am besten
-  const g = canvas(1152, 1536), gx = g.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, g.width, g.height);
-  const src = p.cut || scaledCanvas(p.img, 1536), k = Math.min(1050 / src.width, 1400 / src.height);
+  const g = canvas(1536, 2048), gx = g.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, g.width, g.height);
+  const src = p.cut || scaledCanvas(p.img, 1536), k = Math.min(1400 / src.width, 1870 / src.height);
   gx.drawImage(src, (g.width - src.width * k) / 2, (g.height - src.height * k) / 2, src.width * k, src.height * k);
-  const garment = await toBlob(g, 'image/jpeg', .93), person = await toBlob(scaledCanvas(st.person, 1536), 'image/jpeg', .93);
+  const garment = await toBlob(g, 'image/jpeg', .93), person = await toBlob(scaledCanvas(st.person, 2048), 'image/jpeg', .93);
   let quota = 0, tried = 0;
   for (const sp of TRYON_SPACES) {
     if (!sp.cats.includes(st.cat)) continue;
@@ -539,7 +529,7 @@ async function go() {
       // 1) Produktfoto auf realistischem Hintergrund
       let img = null, label = LOOKS.find(l => l.id === st.look).name;
       if (gemImgState !== false) {
-        try { setProgress(go.prefix + 'Gemini erstellt das Foto…', step / steps); img = to4k(await geminiImage([garment], productPrompt(st.look))); gemImgState = true; label += ' · KI'; }
+        try { setProgress(go.prefix + 'Gemini erstellt das Foto…', step / steps); img = to4k(await geminiImage([garment, await toBlob(scaledCanvas(await bgImg(st.look), 1024), 'image/jpeg', .9)], productPrompt(st.look))); gemImgState = true; label += ' · KI'; }
         catch (e) { handleGemErr(e, notes); }
       }
       if (!img) {
@@ -547,7 +537,7 @@ async function go() {
         await cutout(p);
         setProgress(go.prefix + 'Setze auf ' + LOOKS.find(l => l.id === st.look).name + '…', (step + .7) / steps);
         await new Promise(r => setTimeout(r, 20));
-        img = composeLocal(p.cut, st.look);
+        img = await composeLocal(p.cut, st.look);
       }
       await addResult(img, p.name + '_' + st.look, label); step++;
       // 2) Tragebild
@@ -636,8 +626,7 @@ function renderThumbs() {
     x.onclick = () => { st.photos.splice(st.photos.indexOf(p), 1); renderThumbs(); };
     d.append(im, x); el.appendChild(d);
   }
-  $('go').disabled = !st.photos.length;
-  $('goLbl').textContent = st.photos.length ? `${st.photos.length} ${st.photos.length === 1 ? 'Foto' : 'Fotos'} in 4K erstellen` : '4K-Fotos erstellen';
+  updGo();
   $('btnNew').hidden = !st.photos.length;
 }
 async function addFiles(files) {
@@ -647,40 +636,50 @@ async function addFiles(files) {
   }
   renderThumbs();
 }
-function showPerson() {
-  const has = !!st.person; $('cats').hidden = !has; $('personImg').hidden = !has; $('personPh').hidden = has; $('personDel').hidden = !has;
-  if (has) $('personImg').src = st.person.src;
-  $('personBtn').textContent = has ? 'Ändern' : 'Wählen';
-  $('personTxt').textContent = has ? 'Bekommt dein Teil an. Bleibt gespeichert.' : 'Foto einer Person. Sie bekommt dein Teil an.';
+function updGo() {
+  const n = st.photos.length, ready = n && st.look && st.pick;
+  $('go').disabled = !ready;
+  $('goLbl').textContent = !n ? '4K-Fotos erstellen' : !st.look ? 'Erst Hintergrund wählen' : !st.pick ? 'Erst Tragebild wählen' : `${n} ${n === 1 ? 'Foto' : 'Fotos'} in 4K erstellen`;
 }
+function showPerson() {
+  const el = $('people'); el.innerHTML = '';
+  const mk = (key, inner) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pp'; b.dataset.pick = key; b.setAttribute('aria-pressed', st.pick === key); b.innerHTML = inner; el.appendChild(b); return b; };
+  mk('none', 'Ohne<br>Tragebild').onclick = () => pickPerson('none', null);
+  for (const id of PEOPLE[st.gender]) mk(id, `<img src="people/${id}_s.jpg" alt="Vorlage ${id}" loading="lazy">`).onclick = async () => {
+    try { pickPerson(id, await loadImg('people/' + id + '.jpg')); } catch (e) { toast(e.message, true); }
+  };
+  const own = mk('own', st.ownUrl ? `<img src="${st.ownUrl}" alt="Eigenes Foto">` : 'Eigenes<br>Foto +');
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('aria-label', 'Eigenes Foto wählen'); own.appendChild(inp);
+  own.onclick = e => { if (st.ownUrl && e.target !== inp) { e.preventDefault(); loadImg(st.ownUrl).then(i => pickPerson('own', i)); } };
+  inp.onclick = e => e.stopPropagation();
+  inp.onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const raw = await loadImg(URL.createObjectURL(f)); st.ownUrl = scaledCanvas(raw, 2048).toDataURL('image/jpeg', .92); try { localStorage.setItem('rs-model', st.ownUrl); } catch {} pickPerson('own', await loadImg(st.ownUrl)); }
+    catch (err) { toast(err.message, true); }
+  };
+  $('cats').hidden = !st.person;
+  document.querySelectorAll('.gseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === st.gender));
+  updGo();
+}
+function pickPerson(key, img) { st.pick = key; st.person = img; showPerson(); }
 function buildLooks() {
   for (const l of LOOKS) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'look'; b.dataset.look = l.id; b.setAttribute('aria-pressed', l.id === st.look);
-    const i = document.createElement('i'); i.style.background = l.sw; b.append(i, l.name);
-    b.onclick = () => { st.look = l.id; try { localStorage.setItem('rs-look', l.id); } catch {} document.querySelectorAll('.look').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'look'; b.dataset.look = l.id; b.setAttribute('aria-pressed', 'false');
+    const i = document.createElement('i'); i.style.backgroundImage = `url(bg/${l.id}_s.jpg)`; b.append(i, l.name);
+    b.onclick = () => { st.look = l.id; bgImg(l.id).catch(() => {}); document.querySelectorAll('.look').forEach(x => x.setAttribute('aria-pressed', x === b)); updGo(); };
     $('looks').appendChild(b);
   }
-  // echte Vorschau des Beton-Musters
-  const c = canvas(120, 120); concrete(c.getContext('2d'), 120, 120); document.querySelector('.look[data-look="beton"] i').style.background = `center/cover url(${c.toDataURL()})`;
-  const w = canvas(120, 120); TEX.wood(w.getContext('2d'), 120, 120); document.querySelector('.look[data-look="holz"] i').style.background = `center/cover url(${w.toDataURL()})`;
 }
 
 function init() {
-  try { st.look = localStorage.getItem('rs-look') || 'beton'; } catch {}
   buildLooks();
   $('upPhotos').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
   const drop = $('drop');
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
-  $('upPerson').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try { const raw = await loadImg(URL.createObjectURL(f)), url = scaledCanvas(raw, 1536).toDataURL('image/jpeg', .9); st.person = await loadImg(url); try { localStorage.setItem('rs-model', url); } catch {} showPerson(); }
-    catch (err) { toast(err.message, true); }
-    e.target.value = '';
-  };
-  $('personDel').onclick = () => { st.person = null; try { localStorage.removeItem('rs-model'); } catch {} showPerson(); };
-  try { const m = localStorage.getItem('rs-model'); if (m) loadImg(m).then(i => { st.person = i; showPerson(); }); } catch {}
+  try { st.ownUrl = localStorage.getItem('rs-model') || null; } catch {}
+  document.querySelectorAll('.gseg button').forEach(b => b.onclick = () => { st.gender = b.dataset.g; showPerson(); });
   showPerson();
   $('go').onclick = go; $('saveAll').onclick = saveAll;
   let armed = 0;
