@@ -7,13 +7,24 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Resell-Studio">
+<script>
+// Einmalig einen kleinen Service Worker aktivieren, damit das Freistellen alle Prozessorkerne nutzen darf
+if (!window.crossOriginIsolated && window.isSecureContext && 'serviceWorker' in navigator && !sessionStorage.getItem('rs-coi')) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    sessionStorage.setItem('rs-coi', '1');
+    if (navigator.serviceWorker.controller) return;
+    const go = () => location.reload();
+    if (reg.active) go(); else (reg.installing || reg.waiting).addEventListener('statechange', e => { if (e.target.state === 'activated') go(); });
+  }).catch(() => {});
+}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Resell-Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap">
 <style>
 /* VOICE everyday app, Geschwister von Slide-Studio
    IDEA ein Knopf: Fotos rein, fertige Vinted-Fotos in 4K raus
@@ -219,7 +230,7 @@ let modelP = null;
 function loadScript(src) { return new Promise((ok, no) => { if (window.ort) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('KI-Bibliothek nicht erreichbar')); document.head.appendChild(s); }); }
 async function loadModel() {
   await loadScript(ORT_SRC);
-  ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true; ort.env.wasm.proxy = false;
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1; ort.env.wasm.simd = true; ort.env.wasm.proxy = false;
   ort.env.wasm.wasmPaths = new URL('./', location.href).href;
   const buf = new Uint8Array(MODEL_SIZE); let off = 0;
   for (let i = 0; i < MODEL_CHUNKS; i++) {
@@ -267,7 +278,16 @@ async function aiMask(img) {
   const pushO = k => { if (!out2[k] && md.data[k * 4 + 3] < 128) { out2[k] = 1; qq.push(k); } };
   for (let i = 0; i < RES; i++) { pushO(i); pushO(n - RES + i); pushO(i * RES); pushO(i * RES + RES - 1); }
   while (qq.length) { const k = qq.pop(), px = k % RES; if (px > 0) pushO(k - 1); if (px < RES - 1) pushO(k + 1); if (k >= RES) pushO(k - RES); if (k < n - RES) pushO(k + RES); }
-  for (let j = 0; j < n; j++) if (!out2[j] && md.data[j * 4 + 3] < 255) md.data[j * 4 + 3] = 255;
+  // nur echte, kleine Löcher füllen; weiche Kanten bleiben weich, große Lücken (z. B. zwischen Ärmel und Körper) bleiben frei
+  let area = 0; for (let j = 0; j < n; j++) if (md.data[j * 4 + 3] >= 128) area++;
+  const hl = new Int32Array(n); let hid = 0;
+  for (let j = 0; j < n; j++) {
+    if (out2[j] || hl[j] || md.data[j * 4 + 3] >= 128) continue;
+    hid++; const comp = [j], st2 = [j]; hl[j] = hid;
+    while (st2.length) { const k = st2.pop(), px = k % RES; for (const nb of [k - 1, k + 1, k - RES, k + RES]) { if (nb < 0 || nb >= n || (nb === k - 1 && px === 0) || (nb === k + 1 && px === RES - 1)) continue; if (!hl[nb] && !out2[nb] && md.data[nb * 4 + 3] < 128) { hl[nb] = hid; st2.push(nb); comp.push(nb); } } }
+    let pr = 0; for (const k of comp) pr += m[k];
+    if (comp.length < area * .004 || pr / comp.length > .12) for (const k of comp) md.data[k * 4 + 3] = 255;
+  }
   mx.putImageData(md, 0, 0);
   return mc;
 }
@@ -294,7 +314,7 @@ function keyMask(img) {
 }
 async function cutout(p) {
   if (p.cut) return;
-  const src = scaledCanvas(p.img, 2000);
+  const src = scaledCanvas(p.img, 2200);
   let mask;
   try { mask = await aiMask(src); }
   catch (e) { console.warn(e); mask = keyMask(src); }
@@ -319,7 +339,8 @@ function refineEdges(src, mask) {
   const md = mx.getImageData(0, 0, W, H).data;
   const I = new Float32Array(N), P = new Float32Array(N), A = new Float32Array(N), B = new Float32Array(N);
   for (let i = 0; i < N; i++) { I[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255; P[i] = md[i * 4 + 3] / 255; }
-  const r = Math.max(3, Math.round(Math.max(W, H) / 380)), eps = 2e-3;
+  // 1) Guided Filter: Maskenkante an die echte Kante im Foto ziehen
+  const r = Math.max(2, Math.round(Math.max(W, H) / 520)), eps = 1e-3;
   {
     const mI = boxBlur(I, W, H, r), mP = boxBlur(P, W, H, r), t = new Float32Array(N);
     for (let i = 0; i < N; i++) t[i] = I[i] * P[i];
@@ -328,24 +349,48 @@ function refineEdges(src, mask) {
     const mII = boxBlur(t, W, H, r);
     for (let i = 0; i < N; i++) { const a = (mIP[i] - mI[i] * mP[i]) / (mII[i] - mI[i] * mI[i] + eps); A[i] = a; B[i] = mP[i] - a * mI[i]; }
   }
-  const mA = boxBlur(A, W, H, r), mB = boxBlur(B, W, H, r);
-  // nur im Kantenband ändern, innen voll und außen leer lassen
-  const band = boxBlur(P, W, H, Math.max(2, r >> 1));
-  const al = new Float32Array(N);
+  const mA = boxBlur(A, W, H, r), mB = boxBlur(B, W, H, r), band = boxBlur(P, W, H, r * 2);
+  const al = A; // Speicher wiederverwenden
   for (let i = 0; i < N; i++) {
     let a = P[i];
-    if (band[i] > .01 && band[i] < .99) { const q = mA[i] * I[i] + mB[i]; a = Math.min(1, Math.max(0, (q - .5) * 1.25 + .5)); }
+    if (band[i] > .005 && band[i] < .995) a = mA[i] * I[i] + mB[i];
+    a = a < 0 ? 0 : a > 1 ? 1 : a; P[i] = a; // echte Deckkraft (für die Farbberechnung)
+    // 2) Kante etwas einziehen und straffen: kein heller Rand mehr außen herum
+    a = (a - .25) / .6; a = a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a);
     al[i] = a;
   }
-  // Farbe der Randpixel aus dem sicheren Inneren holen (kein heller/dunkler Saum vom alten Hintergrund)
-  const solid = new Float32Array(N); for (let i = 0; i < N; i++) solid[i] = al[i] > .95 ? 1 : 0;
-  const rr = Math.max(2, r), sw = boxBlur(solid, W, H, rr), ch = [0, 1, 2].map(c => { const v = new Float32Array(N); for (let i = 0; i < N; i++) v[i] = d[i * 4 + c] * solid[i]; return boxBlur(v, W, H, rr); });
-  for (let i = 0; i < N; i++) {
-    const a = al[i];
-    if (a < .97 && a > 0 && sw[i] > .02) { const k = 1 - a; for (let c = 0; c < 3; c++) d[i * 4 + c] = d[i * 4 + c] * (1 - k) + (ch[c][i] / sw[i]) * k; }
-    d[i * 4 + 3] = a * 255;
+  // 3) Echte Farbe der Randpixel berechnen: alten Hintergrund (B) aus der Mischfarbe herausrechnen
+  const rr = r * 4, inner = new Float32Array(N), outer = new Float32Array(N);
+  for (let i = 0; i < N; i++) { inner[i] = al[i] > .97 ? 1 : 0; outer[i] = al[i] < .02 ? 1 : 0; }
+  const wi = boxBlur(inner, W, H, rr), wo = boxBlur(outer, W, H, rr), tmp = new Float32Array(N), Fi = [], Bo = [];
+  for (let c = 0; c < 3; c++) {
+    for (let i = 0; i < N; i++) tmp[i] = d[i * 4 + c] * inner[i]; Fi.push(boxBlur(tmp, W, H, rr));
+    for (let i = 0; i < N; i++) tmp[i] = d[i * 4 + c] * outer[i]; Bo.push(boxBlur(tmp, W, H, rr));
   }
-  const c = canvas(W, H); c.getContext('2d').putImageData(im, 0, 0); return c;
+  for (let i = 0; i < N; i++) {
+    const a = al[i], j = i * 4;
+    if (a > 0 && a < .97) {
+      for (let c = 0; c < 3; c++) {
+        const C = d[j + c], f = wi[i] > .01 ? Fi[c][i] / wi[i] : C, bg = wo[i] > .01 ? Bo[c][i] / wo[i] : C;
+        const t = P[i], solved = t > .2 ? (C - (1 - t) * bg) / t : f, w = Math.min(1, Math.max(0, (t - .8) / .2));
+        let v = f * (1 - w) + solved * w; if (!(v >= 0)) v = 0; if (v > 255) v = 255; d[j + c] = v;
+      }
+    }
+    d[j + 3] = a * 255;
+  }
+  // 4) Farben satter: Schwarz-/Weißpunkt am Teil selbst setzen (wie in Lightroom „Auto“)
+  const hist = new Uint32Array(256); let cnt = 0;
+  for (let i = 0; i < N; i++) if (al[i] > .9) { const j = i * 4; hist[(d[j] * .299 + d[j + 1] * .587 + d[j + 2] * .114) | 0]++; cnt++; }
+  if (cnt > 1000) {
+    let lo = 0, hi = 255, acc = 0; while (lo < 255 && (acc += hist[lo]) < cnt * .004) lo++; acc = 0; while (hi > 0 && (acc += hist[hi]) < cnt * .004) hi--;
+    // nur den Schwarzpunkt setzen und leicht Kontrast geben: dunkle Teile werden satt, nichts wird aufgehellt
+    lo = Math.min(lo, 45) * .9; const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) { let x = Math.max(0, (v - lo) / (255 - lo)); x = x + .18 * x * (1 - x) * (x - .5) * 2; lut[v] = 255 * Math.min(1, Math.max(0, x)); }
+    for (let i = 0; i < N; i++) if (al[i] > 0) { const j = i * 4; let r0 = lut[d[j] | 0], g0 = lut[d[j + 1] | 0], b0 = lut[d[j + 2] | 0];
+      const l = (r0 + g0 + b0) / 3; d[j] = l + (r0 - l) * 1.12; d[j + 1] = l + (g0 - l) * 1.12; d[j + 2] = l + (b0 - l) * 1.12; }
+  }
+  const c = canvas(W, H); c.getContext('2d').putImageData(im, 0, 0);
+  return c;
 }
 function cropAlpha(c) {
   const x = c.getContext('2d', { willReadFrequently: true }), d = x.getImageData(0, 0, c.width, c.height).data;
@@ -414,12 +459,16 @@ async function composeLocal(cut, look) {
   x.save(); if (flip) { x.translate(OUT_W, 0); x.scale(-1, 1); } x.drawImage(bg, 0, 0, OUT_W, OUT_H); x.restore();
   vignette(x, OUT_W, OUT_H, .12);
   const k = Math.min(OUT_W * .88 / cut.width, OUT_H * .84 / cut.height), w = cut.width * k, h = cut.height * k, cx = OUT_W / 2, cy = OUT_H / 2;
-  // zwei Schatten: weicher Umgebungsschatten + enger Kontaktschatten, wie bei einem flach liegenden Teil
-  x.save(); x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowBlur = OUT_W * .035; x.shadowOffsetX = OUT_W * .008; x.shadowOffsetY = OUT_W * .014; x.drawImage(cut, cx - w / 2, cy - h / 2, w, h); x.restore();
-  x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = OUT_W * .006; x.shadowOffsetY = OUT_W * .002; x.drawImage(cut, cx - w / 2, cy - h / 2, w, h); x.restore();
+  // Schatten aus der echten Silhouette: weicher Umgebungsschatten + enger Kontaktschatten (Teil liegt flach auf dem Boden)
+  const sil = canvas(w, h), sl = sil.getContext('2d'); sl.imageSmoothingQuality = 'high'; sl.drawImage(cut, 0, 0, w, h); sl.globalCompositeOperation = 'source-in'; sl.fillStyle = '#000'; sl.fillRect(0, 0, w, h);
+  const shadow = (blur, alpha, dx, dy) => { x.save(); x.filter = `blur(${Math.round(blur)}px)`; x.globalAlpha = alpha; x.drawImage(sil, cx - w / 2 + dx, cy - h / 2 + dy); x.restore(); };
+  shadow(OUT_W * .022, .26, OUT_W * .006, OUT_W * .014);
+  shadow(OUT_W * .004, .42, 0, OUT_W * .002);
+  x.drawImage(cut, cx - w / 2, cy - h / 2, w, h);
   // Teil bekommt das gleiche Licht und Korn wie der Boden
   x.save(); x.globalCompositeOperation = 'source-atop'; const l = x.createLinearGradient(0, 0, OUT_W, OUT_H); l.addColorStop(0, 'rgba(255,250,240,.06)'); l.addColorStop(1, 'rgba(0,0,0,.06)'); x.fillStyle = l; x.fillRect(0, 0, OUT_W, OUT_H); x.restore();
-  grain(x, OUT_W, OUT_H, .08);
+  grain(x, OUT_W, OUT_H, .06);
+
   return c;
 }
 function to4k(img) {
