@@ -82,6 +82,9 @@ button:disabled{opacity:.45;cursor:default}
 .meter{height:6px;border-radius:6px;background:var(--line);overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 .note{font-size:13px;color:var(--muted);margin:0}
+.tryPair{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;color:var(--muted);font-weight:700}
+.tryPair img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#fff}
+#tryOpen{text-align:center;text-decoration:none;display:grid;place-items:center;min-height:48px}
 .notice{font-size:14px;border-radius:12px;padding:10px 14px;background:rgba(255,181,71,.08);border:1px solid rgba(255,181,71,.3);color:var(--fg)}
 .results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .res{margin:0;position:relative}
@@ -149,6 +152,14 @@ a{color:var(--accent)}
     <button class="primary" id="saveAll" type="button">Alle in Fotos sichern</button>
   </section>
 
+  <section class="card" id="tryBox" hidden>
+    <b>Tragebild in der Gemini-App erstellen (kostenlos)</b>
+    <div class="tryPair"><img id="tryPerson" alt="Person"><span>+</span><img id="tryGarm" alt="Kleidungsstück"></div>
+    <button type="button" class="primary" id="tryShare">1. Bilder sichern und Anweisung kopieren</button>
+    <a class="btn" id="tryOpen" href="https://gemini.google.com/app" target="_blank" rel="noopener">2. Gemini öffnen</a>
+    <p class="note">In Gemini auf <b>+</b> tippen, beide Bilder wählen, die Anweisung einfügen und senden. Das fertige Bild lange drücken und sichern. Die Gemini-App ist mit einem Google-Konto kostenlos, mit Tageslimit.</p>
+  </section>
+
   <section class="card" id="textBox" hidden>
     <div class="ohead"><b>Titel</b><button type="button" class="copy" data-copy="t">Kopieren</button></div>
     <label class="field"><input id="oTitle" aria-label="Titel"></label>
@@ -166,9 +177,7 @@ a{color:var(--accent)}
     <summary>Einstellungen <span class="count" id="keyInfo"></span></summary>
     <div class="body">
       <label class="field">Google-Gemini-Key<input id="kGemini" type="password" autocomplete="off" placeholder="AIza…"></label>
-      <p class="note">Key holen: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> → „API-Schlüssel erstellen“. Der Text ist damit kostenlos. Für die KI-Fotos (Betonlook von Gemini und Tragebild) verlangt Google eine aktive Abrechnung, ca. 4 Cent pro Bild. Ohne Abrechnung macht die App die Hintergründe kostenlos auf deinem Gerät.</p>
-      <label class="field">Hugging-Face-Token (kostenlos, optional)<input id="kHf" type="password" autocomplete="off" placeholder="hf_…"></label>
-      <p class="note">Tragebilder macht die App kostenlos mit FitDiT (sehr detailgetreu) auf Hugging Face. Ohne Token gibt es ein paar Bilder pro Tag. Mit einem kostenlosen Token (<a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> → „Create new token“ → Typ „Read“) gibt es deutlich mehr Gratis-Rechenzeit. Ist das Tageskontingent leer, hört die App einfach auf und sagt Bescheid. Es wird nie etwas berechnet.</p>
+      <p class="note">Key holen: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> → „API-Schlüssel erstellen“. Der Text ist damit kostenlos. Für KI-Fotos direkt in dieser App verlangt Google eine aktive Abrechnung (ca. 4 Cent pro Bild). Ohne Abrechnung macht die App die Hintergründe kostenlos auf deinem Gerät, und das Tragebild läuft kostenlos über die Gemini-App.</p>
       <button type="button" id="btnKeys">Speichern</button>
       <p class="note">Der Key bleibt nur auf diesem Gerät.</p>
     </div>
@@ -182,7 +191,7 @@ const MODEL_CHUNKS = 11, MODEL_SIZE = 44342436, RES = 1024;
 const OUT_W = 2160, OUT_H = 2700; // 4K bei 4:5
 const $ = id => document.getElementById(id);
 const st = { photos: [], seq: 0, person: null, pick: null, gender: 'm', look: null, results: [], cat: 'upper' };
-const KEYS = { gemini: 'rs-gemini-key', hf: 'rs-hf-token' };
+const KEYS = { gemini: 'rs-gemini-key' };
 const getKey = k => { try { return localStorage.getItem(KEYS[k]) || ''; } catch { return ''; } };
 const setKey = (k, v) => { try { v ? localStorage.setItem(KEYS[k], v) : localStorage.removeItem(KEYS[k]); } catch {} };
 const LOOKS = [
@@ -404,7 +413,7 @@ async function composeLocal(cut, look) {
   const bg = await bgImg(look), flip = Math.random() < .5;
   x.save(); if (flip) { x.translate(OUT_W, 0); x.scale(-1, 1); } x.drawImage(bg, 0, 0, OUT_W, OUT_H); x.restore();
   vignette(x, OUT_W, OUT_H, .12);
-  const k = Math.min(OUT_W * .8 / cut.width, OUT_H * .8 / cut.height), w = cut.width * k, h = cut.height * k, cx = OUT_W / 2, cy = OUT_H / 2;
+  const k = Math.min(OUT_W * .88 / cut.width, OUT_H * .84 / cut.height), w = cut.width * k, h = cut.height * k, cx = OUT_W / 2, cy = OUT_H / 2;
   // zwei Schatten: weicher Umgebungsschatten + enger Kontaktschatten, wie bei einem flach liegenden Teil
   x.save(); x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowBlur = OUT_W * .035; x.shadowOffsetX = OUT_W * .008; x.shadowOffsetY = OUT_W * .014; x.drawImage(cut, cx - w / 2, cy - h / 2, w, h); x.restore();
   x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = OUT_W * .006; x.shadowOffsetY = OUT_W * .002; x.drawImage(cut, cx - w / 2, cy - h / 2, w, h); x.restore();
@@ -451,65 +460,31 @@ async function geminiImage(blobs, prompt) {
 const productPrompt = look => `Professional photo for a second-hand fashion listing. Take the exact clothing item from image 1 and show it neatly laid flat on ${LOOKS.find(l => l.id === look).prompt}, photographed from directly above. Soft natural window daylight, realistic soft shadows where the fabric touches the ground, real camera photo, sharp fabric texture. Keep the item 100% identical: same colors, shape, print, logos, labels, text, fabric and any signs of wear or flaws. Do not add other objects, hands, people, text or watermarks. Center the item with some margin. Portrait 4:5.`;
 const tryonPrompt = `Image 1 shows a person. Image 2 shows a clothing item. Create a photorealistic photo of the SAME person from image 1 (same face, hair, body, pose, background and lighting) now wearing the clothing item from image 2, replacing the matching piece they currently wear (a jacket replaces their jacket or top, trousers replace trousers). Keep the clothing item exactly as in image 2: same color, fabric, print, logos and details. Natural fit with realistic folds and shadows. It must look like a real smartphone photo, not AI generated. No text or watermarks. Portrait 4:5.`;
 
-/* ---------- Kostenloses Tragebild: Hugging-Face-Spaces (FitDiT, sonst Leffa, sonst IDM-VTON) ---------- */
-let gradio = null, hfState = null; // false = Gratis-Kontingent für heute leer
-async function hfSpace(space) {
-  if (!gradio) gradio = import('./vendor/gradio/browser.js');
-  const { Client } = await gradio, tok = getKey('hf');
-  return Client.connect(space, tok ? { token: tok } : {});
-}
-async function fileToImg(f) {
-  if (Array.isArray(f)) f = f[0];
-  if (f && f.image) f = f.image;
-  const u = typeof f === 'string' ? f : (f?.url || f?.path);
-  if (!u) throw new Error('Kein Bild zurückbekommen.');
-  if (u.startsWith('data:')) return loadImg(u);
-  const tok = getKey('hf'), r = await fetch(u, tok ? { headers: { Authorization: 'Bearer ' + tok } } : {});
-  if (!r.ok) throw new Error('Bild konnte nicht geladen werden (' + r.status + ')');
-  return loadImg(URL.createObjectURL(await r.blob()));
-}
-const hfErrKind = e => {
-  const m = String(e?.message || e?.error || e || '');
-  if (/quota|exceeded|ZeroGPU|GPU task|rate limit|too many/i.test(m)) return 'quota';
-  return 'other';
-};
-const TRYON_SPACES = [
-  { name: 'FitDiT', cats: ['upper', 'lower', 'dress'], async run(person, garment, cat) {
-    const c = await hfSpace('BoyuanJiang/FitDiT');
-    const m = await c.predict('/generate_mask', [person, { upper: 'Upper-body', lower: 'Lower-body', dress: 'Dresses' }[cat], 0, 0, 0, 0]);
-    const r = await c.predict('/process', [person, garment, m.data[0], m.data[1], 20, 2, -1, 1, '1536x2048']);
-    return fileToImg(r.data[0]);
-  } },
-  { name: 'Leffa', cats: ['upper', 'lower', 'dress'], async run(person, garment, cat) {
-    const c = await hfSpace('franciszzj/Leffa');
-    const r = await c.predict('/leffa_predict_vt', [person, garment, false, 30, 2.5, Math.floor(Math.random() * 1e6), 'viton_hd', { upper: 'upper_body', lower: 'lower_body', dress: 'dresses' }[cat], false]);
-    return fileToImg(r.data[0]);
-  } },
-  { name: 'IDM-VTON', cats: ['upper'], async run(person, garment) {
-    const c = await hfSpace('yisol/IDM-VTON');
-    const r = await c.predict('/tryon', [{ background: person, layers: [], composite: null }, garment, 'clothing item', true, true, 30, Math.floor(Math.random() * 1e6)]);
-    return fileToImg(r.data[0]);
-  } },
-];
-async function tryonFree(p, notes, prefix, frac) {
-  if (!p.cut) { setProgress(prefix + 'Stelle das Teil frei…', frac); try { await cutout(p); } catch {} }
-  // Teil freigestellt auf Weiß, so erkennen die Modelle es am besten
+/* ---------- Tragebild über die kostenlose Gemini-App (beste Gratis-Qualität) ---------- */
+const appPrompt = `Ich schicke dir zwei Fotos: ein Foto einer Person und ein Foto eines Kleidungsstücks (freigestellt auf Weiß).
+Erstelle ein fotorealistisches Bild von GENAU DIESER Person (gleiches Gesicht, Haare, Körper, Pose, Hintergrund, Licht), die jetzt dieses Kleidungsstück trägt. Es ersetzt das passende Teil, das sie gerade anhat (Jacke ersetzt Jacke/Oberteil, Hose ersetzt Hose).
+Das Kleidungsstück muss 1:1 gleich bleiben: gleiche Farbe, Kragen, Futter, Reißverschluss, Taschen, Logos und Details. Natürlicher Sitz mit echten Falten und Schatten. Es soll wie ein echtes Handyfoto aussehen, nicht nach KI. Kein Text, kein Wasserzeichen. Hochformat 4:5.`;
+async function prepTryon(p) {
+  if (!p.cut) { try { await cutout(p); } catch {} }
   const g = canvas(1536, 2048), gx = g.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, g.width, g.height);
-  const src = p.cut || scaledCanvas(p.img, 1536), k = Math.min(1400 / src.width, 1870 / src.height);
-  gx.drawImage(src, (g.width - src.width * k) / 2, (g.height - src.height * k) / 2, src.width * k, src.height * k);
-  const garment = await toBlob(g, 'image/jpeg', .93), person = await toBlob(scaledCanvas(st.person, 2048), 'image/jpeg', .93);
-  let quota = 0, tried = 0;
-  for (const sp of TRYON_SPACES) {
-    if (!sp.cats.includes(st.cat)) continue;
-    tried++;
-    try {
-      setProgress(prefix + `Gratis-KI (${sp.name}) zieht das Teil an… kann 1–3 Min. dauern`, frac);
-      return { img: await sp.run(person, garment, st.cat), name: sp.name };
-    } catch (e) { console.warn(sp.name, e); if (hfErrKind(e) === 'quota') quota++; }
+  const src = p.cut || scaledCanvas(p.img, 2048), k = Math.min(1400 / src.width, 1870 / src.height);
+  gx.imageSmoothingQuality = 'high'; gx.drawImage(src, (g.width - src.width * k) / 2, (g.height - src.height * k) / 2, src.width * k, src.height * k);
+  st.tryFiles = [
+    new File([await toBlob(scaledCanvas(st.person, 2048), 'image/jpeg', .93)], 'person.jpg', { type: 'image/jpeg' }),
+    new File([await toBlob(g, 'image/jpeg', .93)], 'kleidungsstueck.jpg', { type: 'image/jpeg' }),
+  ];
+  $('tryPerson').src = URL.createObjectURL(st.tryFiles[0]); $('tryGarm').src = URL.createObjectURL(st.tryFiles[1]);
+  $('tryBox').hidden = false;
+}
+async function tryShare() {
+  const btn = $('tryShare');
+  try { await navigator.clipboard.writeText(appPrompt); } catch {}
+  const files = st.tryFiles || [];
+  if (isPhone && navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); toast('Anweisung ist kopiert. Jetzt Gemini öffnen.'); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
-  if (quota && quota === tried) { hfState = false; notes.add(getKey('hf') ? 'Das Gratis-Kontingent für Tragebilder ist für heute aufgebraucht. Morgen geht es wieder, es wurde nichts berechnet.' : 'Das Gratis-Kontingent für Tragebilder ist für heute aufgebraucht. Mit einem kostenlosen Hugging-Face-Token (Einstellungen) bekommst du mehr. Es wurde nichts berechnet.'); }
-  else notes.add('Die Gratis-Tragebild-KI ist gerade nicht erreichbar oder überlastet. Versuch es in ein paar Minuten nochmal.');
-  return null;
+  files.forEach(f => download({ url: URL.createObjectURL(f), name: f.name }));
+  btn.textContent = 'Kopiert und gespeichert ✓'; setTimeout(() => btn.textContent = '1. Bilder sichern und Anweisung kopieren', 2000);
 }
 
 /* ---------- Ablauf: ein Knopf ---------- */
@@ -520,7 +495,7 @@ async function go() {
   if (!st.photos.length) return;
   $('go').disabled = true; notice('');
   st.results.forEach(r => URL.revokeObjectURL(r.url)); st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true;
-  const useKey = !!getKey('gemini'); gemImgState = useKey ? null : false; hfState = null;
+  const useKey = !!getKey('gemini'); gemImgState = useKey ? null : false; $('tryBox').hidden = true; let tryDone = false;
   const notes = new Set(), n = st.photos.length, steps = n * (st.person ? 2 : 1); let step = 0;
   try {
     for (const [i, p] of st.photos.entries()) {
@@ -549,17 +524,14 @@ async function go() {
             await addResult(to4k(await geminiImage([person, garment], tryonPrompt)), p.name + '_tragebild', 'Tragebild · KI'); gemImgState = true;
           } catch (e) { handleGemErr(e, notes); }
         }
-        if (gemImgState === false && hfState !== false) {
-          const t = await tryonFree(p, notes, go.prefix, step / steps);
-          if (t) await addResult(to4k(t.img), p.name + '_tragebild', 'Tragebild · ' + t.name);
-        }
+        if (gemImgState === false && !tryDone) { setProgress(go.prefix + 'Bereite das Tragebild vor…', step / steps); await prepTryon(p); tryDone = true; }
         step++;
       }
     }
     go.prefix = '';
     setProgress('Schreibe Anzeigentext…', .97);
-    await makeText();
     notice([...notes].join(' '));
+    await makeText();
   } catch (e) { console.error(e); toast('Etwas ist schiefgelaufen: ' + (e.message || e), true); }
   finally { setProgress(null); go.prefix = ''; $('go').disabled = false; $('btnNew').hidden = !st.photos.length; }
 }
@@ -588,27 +560,43 @@ async function saveAll() {
 }
 
 /* ---------- Anzeigentext ---------- */
+const BRANDS = ['tommy hilfiger', 'tommy', 'ralph lauren', 'polo', 'lacoste', 'nike', 'adidas', 'the north face', 'north face', 'carhartt', 'stone island', 'moncler', 'levis', "levi's", 'diesel', 'zara', 'h&m', 'champion', 'fila', 'napapijri', 'gant', 'hugo boss', 'boss', 'calvin klein', 'guess', 'dickies', 'stüssy', 'stussy', 'arcteryx', 'patagonia', 'burberry', 'massimo dutti'];
 async function makeText() {
   const infos = $('infos').value.trim();
   let r = null;
   if (getKey('gemini')) {
     try {
       const images = await Promise.all(st.photos.slice(0, 4).map(p => toBlob(scaledCanvas(p.img, 1024), 'image/jpeg', .85)));
-      r = await geminiJSON(`Du schreibst eine Verkaufsanzeige für Vinted (Second-Hand-Mode, deutsch). Die Bilder zeigen das Teil.
+      r = await geminiJSON(`Du bist Profi-Reseller auf Vinted (Deutschland) und schreibst eine Anzeige, die sich schnell verkauft. Die Bilder zeigen das Teil.
 Infos vom Verkäufer: ${infos || '(keine)'}
-Erkenne Art, Farbe, Stil, Material und Marke nur, wenn sie klar sichtbar sind (z. B. Logo, Etikett). Erfinde keine Größe und keine Mängel. Genannte Mängel ehrlich nennen. Ton: locker und freundlich, wenige Emojis.
-Antworte NUR mit JSON: {"titel":"max. 60 Zeichen","beschreibung":"4 bis 8 kurze Zeilen mit \\n","hashtags":["8 bis 12, ohne #, klein"],"kategorie":"Vinted-Kategorie","preis":{"min":Zahl,"max":Zahl}}`, images);
+Erkenne selbst aus den Bildern: Art des Teils, Marke (Logo, Patch, Etikett, typische Details), Modell/Linie falls erkennbar, Farbe, Material, Schnitt (oversized, cropped, boxy…), Epoche/Stil (Vintage 90s, Y2K, Old Money, Streetwear, Gorpcore…). Nur Marken nennen, die wirklich erkennbar sind. Keine Größe und keine Mängel erfinden; genannte Mängel ehrlich nennen.
+Wenn das Teil älter oder retro wirkt, betone Vintage stark (z. B. "Vintage 90s", "Rare", "Y2K"), sonst nicht übertreiben.
+Titel: clean, max. 60 Zeichen, Muster "Marke Vintage/Stil Teil Farbe" + 1 passendes Emoji am Ende, z. B. "Tommy Hilfiger Vintage Pufferjacke Navy 🔥".
+Beschreibung: clean und gut lesbar, mit Emojis am Zeilenanfang, so aufgebaut:
+1. Zeile: kurzer Hook mit Emoji (z. B. "🔥 Seltene Vintage Tommy Hilfiger Puffer")
+Leerzeile
+"🏷️ Marke: …", "📏 Größe: …" (nur wenn bekannt, sonst "siehe Fotos/Etikett"), "🎨 Farbe: …", "🧵 Material: …" (nur wenn bekannt), "✨ Zustand: …"
+Leerzeile
+1–2 Zeilen Style-Beschreibung (wie man es kombiniert, für wen, welcher Vibe)
+Leerzeile
+"📦 Schneller & sicherer Versand" und "🤝 Bundle-Rabatt bei mehreren Teilen"
+Hashtags: 22 bis 30 Stück, klein, ohne #, ohne Leerzeichen, nur passende: Marke (z. B. tommyhilfiger, tommyjeans), Art (pufferjacke, pufferjacket, winterjacke), Farbe, Stil-/Szene-Tags die passen (vintage, vintage90s, y2k, oldmoney, streetwear, gorpcore, pashanim, retro, oversized, cleanfit…), Größe falls bekannt, plus vinted-typische (vintagekleidung, secondhand, preloved).
+Antworte NUR mit JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"marke":"… oder leer","kategorie":"Vinted-Kategorie","preis":{"min":Zahl,"max":Zahl}}`, images);
     } catch (e) { console.warn('Text', e); }
   }
   if (!r || !r.titel) {
     const t = infos ? infos.split(',')[0].trim() : 'Teil';
-    r = { titel: (infos || 'Teil in sehr gutem Zustand').slice(0, 60), beschreibung: `${infos ? infos + '.' : 'Schönes Teil, siehe Fotos.'}\nZustand: siehe Fotos und Beschreibung.\n\n📦 Schneller, sorgfältiger Versand. Schau gern in meinem Kleiderschrank vorbei, bei Bündeln gibt es Rabatt!`, hashtags: [...new Set([...infos.split(/[ ,]+/).map(tagify).filter(w => w.length > 2), 'secondhand', 'vinted', 'nachhaltig', 'mode'])].slice(0, 10) };
-    if (!getKey('gemini')) notice(($('notice').textContent ? $('notice').textContent + ' ' : '') + 'Für einen KI-Text trag einmal deinen Gratis-Gemini-Key in den Einstellungen ein.');
+    const low = infos.toLowerCase(), brand = (BRANDS.find(b => low.includes(b)) || '');
+    const style = ['vintage', 'y2k', 'oldmoney', 'streetwear', 'gorpcore', 'pashanim', 'retro', 'oversized'];
+    const tags = [...new Set([...infos.split(/[ ,]+/).map(tagify).filter(w => w.length > 2), tagify(brand), ...style, 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'cleanfit'])].filter(Boolean).slice(0, 28);
+    const head = infos ? infos.split(',')[0].trim() : 'Teil';
+    r = { titel: (head.charAt(0).toUpperCase() + head.slice(1)).slice(0, 56) + ' 🔥', beschreibung: `🔥 ${infos || 'Schönes Teil, siehe Fotos'}\n\n🏷️ Marke: ${brand ? brand.replace(/\b\w/g, c => c.toUpperCase()) : 'siehe Fotos'}\n📏 Größe: siehe Fotos/Etikett\n✨ Zustand: siehe Fotos\n\n📦 Schneller & sicherer Versand\n🤝 Bundle-Rabatt bei mehreren Teilen`, hashtags: tags };
+    if (!getKey('gemini')) notice(($('notice').textContent ? $('notice').textContent + ' ' : '') + 'Damit Marke, Titel und Hashtags automatisch erkannt werden, trag einmal deinen kostenlosen Gemini-Key in den Einstellungen ein.');
   }
   $('textBox').hidden = false;
   $('oTitle').value = r.titel || ''; $('oDesc').value = r.beschreibung || '';
   $('oTags').value = (r.hashtags || []).map(t => '#' + tagify(String(t))).filter(t => t.length > 1).join(' ');
-  $('oInfo').textContent = [r.kategorie && 'Kategorie: ' + r.kategorie, r.preis && isFinite(r.preis.min) && `Preis-Idee: ${r.preis.min}–${r.preis.max} €`].filter(Boolean).join(' · ');
+  $('oInfo').textContent = [r.marke && 'Marke: ' + r.marke, r.kategorie && 'Kategorie: ' + r.kategorie, r.preis && isFinite(r.preis.min) && `Preis-Idee: ${r.preis.min}–${r.preis.max} €`].filter(Boolean).join(' · ');
 }
 async function copy(text, btn) {
   try { await navigator.clipboard.writeText(text); }
@@ -690,8 +678,9 @@ function init() {
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { const t = $('oTitle').value, d = $('oDesc').value, h = $('oTags').value; copy({ t, d, h, all: `${t}\n\n${d}\n\n${h}` }[b.dataset.copy], b); });
   $('btnTxt').onclick = () => { const t = $('oTitle').value, blob = new Blob([`${t}\n\n${$('oDesc').value}\n\n${$('oTags').value}\n`], { type: 'text/plain' }); saveOne({ blob, name: 'vinted_' + (tagify(t).slice(0, 30) || 'anzeige') + '.txt', url: URL.createObjectURL(blob) }); };
   const keyInfo = () => $('keyInfo').textContent = getKey('gemini') ? 'Gemini verbunden' : 'Gemini-Key fehlt';
-  $('kGemini').value = getKey('gemini'); $('kHf').value = getKey('hf'); keyInfo();
-  $('btnKeys').onclick = () => { setKey('gemini', $('kGemini').value.trim()); setKey('hf', $('kHf').value.trim()); keyInfo(); toast('Gespeichert.'); };
+  $('kGemini').value = getKey('gemini'); keyInfo();
+  $('tryShare').onclick = tryShare;
+  $('btnKeys').onclick = () => { setKey('gemini', $('kGemini').value.trim()); keyInfo(); toast('Gespeichert.'); };
   const showCat = () => $('cats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.cat === st.cat));
   try { st.cat = localStorage.getItem('rs-cat') || 'upper'; } catch {}
   $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.cat = b.dataset.cat; try { localStorage.setItem('rs-cat', st.cat); } catch {} showCat(); };

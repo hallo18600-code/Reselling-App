@@ -25,4 +25,4 @@ Eine einzige `index.html` ohne Build-Schritt. Freisteller: ISNet-Modell (`model/
 
 ## Tragebilder kostenlos
 
-Ist eine Person gesetzt, zieht die App ihr das Teil kostenlos über Hugging Face an: zuerst mit **FitDiT** (sehr detailgetreu, Oberteile/Jacken, Hosen, Kleider), sonst mit **Leffa**, bei Oberteilen notfalls mit IDM-VTON. Ohne Token gibt es ein paar Bilder am Tag; mit einem kostenlosen Hugging-Face-Token (Einstellungen) deutlich mehr. Ist das Kontingent leer, hört die App auf und sagt Bescheid. Es wird nie etwas berechnet.
+Die kostenlosen Anprobe-Modelle (FitDiT, Leffa, IDM-VTON) waren zu langsam und zu ungenau. Die beste kostenlose Qualität liefert die Gemini-App (Nano Banana). Die App bereitet Person und freigestelltes Teil vor und kopiert die passende Anweisung. In Gemini beide Bilder wählen, einfügen, senden. Mit aktivierter Abrechnung beim Gemini-Key läuft es direkt in der App (ca. 4 Cent pro Bild).
