@@ -127,11 +127,12 @@ a{color:var(--accent)}
 @media (min-width:640px){.results{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Bereiche: Fotos | Buchhaltung */
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;position:sticky;top:max(6px,env(safe-area-inset-top,0px));z-index:20;box-shadow:0 6px 18px rgba(0,0,0,.35)}
-.tabs button{min-height:44px;border:0;background:transparent;color:var(--muted);border-radius:10px;font-size:15px}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;position:sticky;top:max(6px,env(safe-area-inset-top,0px));z-index:20;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tabs button{min-height:44px;border:0;background:transparent;color:var(--muted);border-radius:10px;font-size:14px;padding:6px 4px;white-space:nowrap;position:relative}
+.tabs .dot{position:absolute;top:5px;right:8px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
 .tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
 .pane{display:grid;gap:16px}
-body.buch #btnNew{display:none!important}
+body.buch #btnNew,body.snipes #btnNew{display:none!important}
 .pos{color:var(--accent)}.neg{color:var(--danger)}
 .bigsum{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
 .bigsum>div{flex:1 1 170px}
@@ -200,6 +201,23 @@ body.buch #btnNew{display:none!important}
 .teilnav{display:flex;gap:6px;overflow-x:auto}
 .teilnav button{min-height:40px;padding:6px 14px;font-size:14px;flex:none}
 .teilnav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:rgba(60,255,143,.08)}
+.snipe{display:grid;grid-template-columns:96px 1fr;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px;position:relative}
+.snipe.new{border-color:rgba(60,255,143,.55);box-shadow:0 0 0 1px rgba(60,255,143,.25)}
+.snipe .pic{width:96px;aspect-ratio:4/5;border-radius:10px;object-fit:cover;background:var(--raise);border:1px solid var(--line);display:block}
+.snipe .t{font-weight:800;line-height:1.25;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--fg);text-decoration:none}
+.snipe .pr{font-size:20px;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums}
+.snipe .meta{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.snipe .meta span{font-size:12px;font-weight:600;background:var(--raise);border:1px solid var(--line);border-radius:7px;padding:1px 7px;color:var(--muted)}
+.snipe .ago{font-size:12px;color:var(--muted)}
+.snipe .acts{display:flex;gap:6px;margin-top:6px}
+.snipe .acts a,.snipe .acts button{min-height:38px;padding:6px 12px;font-size:13px;flex:1}
+.snipe .acts a.go{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.snipe .txt{font-size:13px;color:var(--muted);white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.livebar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.livebar i{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.livebar.on i{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.livebar.err i{background:var(--danger)}
+.livebar button{margin-left:auto;min-height:36px;padding:4px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -212,6 +230,7 @@ body.buch #btnNew{display:none!important}
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" id="tabBtnFotos" aria-selected="true">📸 Fotos</button>
     <button type="button" role="tab" id="tabBtnBuch" aria-selected="false">📊 Buchhaltung</button>
+    <button type="button" role="tab" id="tabBtnSnipes" aria-selected="false">🎯 Snipes</button>
   </nav>
   <div class="pane" id="paneFotos">
 
@@ -313,6 +332,19 @@ body.buch #btnNew{display:none!important}
       <label class="btn" style="cursor:pointer">Datei laden<input type="file" id="bImport" accept=".csv,text/csv" hidden></label>
     </div>
     <p class="note">Alles bleibt nur auf diesem Gerät. Tipp: ab und zu „Als Excel sichern“, dann hast du ein Backup. Wenn du die App vom Homescreen öffnest, hat sie einen eigenen Speicher.</p>
+  </div>
+  <div class="pane" id="paneSnipes" hidden>
+    <div class="livebar" id="sLive"><i></i><span id="sLiveTxt">Nicht verbunden</span><button type="button" id="sRefresh">Aktualisieren</button></div>
+    <div class="card" id="sSetup">
+      <b>Mit deinem Discord-Kanal verbinden</b>
+      <p class="note">Einmal einrichten (ca. 10 Minuten, kostenlos): Anleitung in <a href="https://github.com/hallo18600-code/Reselling-App/blob/main/snipes/ANLEITUNG.md" target="_blank" rel="noopener">snipes/ANLEITUNG.md</a>. Danach hier die Adresse und das Passwort eintragen.</p>
+      <label class="field">Worker-Adresse<input id="sUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://resell-snipes.DEINNAME.workers.dev"></label>
+      <label class="field">App-Passwort<input id="sKey" type="password" autocomplete="off" placeholder="das Passwort aus dem Worker"></label>
+      <button type="button" class="primary" id="sSave" style="min-height:50px;font-size:16px">Verbinden</button>
+    </div>
+    <input class="search" id="sSearch" type="search" placeholder="🔍 Marke, Teil, Größe…" hidden>
+    <div id="sFeed" style="display:grid;gap:10px"></div>
+    <details id="sMore" hidden><summary>Verbindung ändern</summary><div class="body"><button type="button" id="sEdit">Adresse/Passwort ändern</button></div></details>
   </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -1126,14 +1158,17 @@ init();
 const $ = id => document.getElementById(id);
 const KEY = 'rs-buch';
 function showTab(t) {
-  const buch = t === 'buch';
-  $('paneFotos').hidden = buch; $('paneBuch').hidden = !buch; document.body.classList.toggle('buch', buch);
-  $('tabBtnFotos').setAttribute('aria-selected', String(!buch)); $('tabBtnBuch').setAttribute('aria-selected', String(buch));
+  if (!['fotos', 'buch', 'snipes'].includes(t)) t = 'fotos';
+  for (const [k, P, B] of [['fotos', 'paneFotos', 'tabBtnFotos'], ['buch', 'paneBuch', 'tabBtnBuch'], ['snipes', 'paneSnipes', 'tabBtnSnipes']]) { $(P).hidden = k !== t; $(B).setAttribute('aria-selected', String(k === t)); }
+  document.body.classList.toggle('buch', t === 'buch'); document.body.classList.toggle('snipes', t === 'snipes');
   try { localStorage.setItem('rs-tab', t); } catch {}
-  if (buch) render();
+  if (t === 'buch') render();
+  window.dispatchEvent(new CustomEvent('rs-tab', { detail: t }));
 }
+window.RSTab = showTab;
 $('tabBtnFotos').onclick = () => showTab('fotos');
 $('tabBtnBuch').onclick = () => showTab('buch');
+$('tabBtnSnipes').onclick = () => showTab('snipes');
 
 let items = [];
 try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(items)) items = []; } catch { items = []; }
@@ -1281,7 +1316,7 @@ $('bFilter').addEventListener('click', e => { const b = e.target.closest('button
 
 // Schnittstelle für den Fotos-Bereich: Teil automatisch eintragen
 window.RSBuch = {
-  add(name) { const it = addItem(name || 'Neues Teil', true); if (!$('paneBuch').hidden) render(); return { id: it.id, nr: it.nr, nrTxt: nrTxt(it.nr) }; },
+  add(name, ek) { const it = addItem(name || 'Neues Teil', true); if (ek != null) { it.ek = ek; save(); } if (!$('paneBuch').hidden) render(); return { id: it.id, nr: it.nr, nrTxt: nrTxt(it.nr) }; },
   rename(id, name) { const it = byId(id); if (it && it.auto !== false && name) { it.name = name; save(); if (!$('paneBuch').hidden) render(); } },
   exists: id => !!byId(id),
   open(id) { showTab('buch'); filter = 'all'; $('bSearch').value = ''; render(); scrollTo({ top: 0 }); if (byId(id)) openEdit(id); }
@@ -1330,8 +1365,97 @@ $('bImport').onchange = async e => {
   } catch (err) { toast(err.message || 'Datei konnte nicht gelesen werden'); }
 };
 let start = 'fotos'; try { start = localStorage.getItem('rs-tab') || 'fotos'; } catch {}
-if (location.hash === '#buch') start = 'buch';
-showTab(start);
+if (location.hash === '#buch') start = 'buch'; if (location.hash === '#snipes') start = 'snipes';
+setTimeout(() => showTab(start), 0);
+}
+</script>
+<script>
+/* ---------- Snipes: Funde aus dem Discord-Kanal ---------- */
+{
+const $ = id => document.getElementById(id);
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { return ''; } };
+let msgs = [], timer = null, fails = 0, lastOk = 0, seen = LS('rs-snipe-seen') || '0', bought = new Set(JSON.parse(LS('rs-snipe-bought') || '[]'));
+const base = () => LS('rs-snipe-url').replace(/\/+$/, '');
+const big = id => { try { return BigInt(id); } catch { return 0n; } };
+function toast(m) { const t = $('toast'); t.textContent = m; t.className = 'toast'; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Discord-Formatierung entfernen: **fett**, `code`, [Text](Link), <:emoji:123>
+const md = s => String(s || '').replace(/<a?:\w+:\d+>/g, '').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1').replace(/[*_`~|]{1,3}/g, '').replace(/^>\s?/gm, '').trim();
+const linkOf = (m, e) => e.url || m.buttons?.find(b => /vinted/i.test(b.url))?.url || m.buttons?.[0]?.url || ((m.content + ' ' + (e.description || '')).match(/https?:\/\/[^\s)>]*vinted[^\s)>]*/i) || [])[0] || '';
+function priceOf(e, m) {
+  const f = (e.fields || []).find(f => /preis|price|💰|kosten|€/i.test(f.name));
+  const src = f ? f.value : [e.title, e.description, m.content, ...(e.fields || []).map(f => f.value)].join(' ');
+  const x = md(src).match(/(\d{1,4}(?:[.,]\d{1,2})?)\s?(?:€|eur)|€\s?(\d{1,4}(?:[.,]\d{1,2})?)/i);
+  return x ? parseFloat((x[1] || x[2]).replace(',', '.')) : null;
+}
+const img = u => u ? base() + '/img?u=' + encodeURIComponent(u) : '';
+function ago(ts) { const s = (Date.now() - Date.parse(ts)) / 1000; if (!(s >= 0)) return ''; if (s < 60) return 'gerade eben'; if (s < 3600) return `vor ${Math.floor(s / 60)} Min.`; if (s < 86400) return `vor ${Math.floor(s / 3600)} Std.`; return new Date(ts).toLocaleDateString('de-DE'); }
+const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+function card(m) {
+  const e = m.embeds?.[0] || {}, title = md(e.title) || md(m.content).split('\n')[0].slice(0, 120) || 'Neuer Fund', link = linkOf(m, e), pr = priceOf(e, m), pic = e.image || e.thumb || m.images?.[0] || '';
+  const meta = (e.fields || []).filter(f => !/preis|price|💰|kosten|link|url/i.test(f.name) && md(f.value).length < 40).slice(0, 4).map(f => `<span>${esc(md(f.name))}: ${esc(md(f.value))}</span>`).join('');
+  const isNew = big(m.id) > big(seen), isBought = bought.has(m.id);
+  const desc = !e.title && md(m.content).split('\n').slice(1).join('\n');
+  return `<div class="snipe${isNew ? ' new' : ''}" data-id="${m.id}">
+    ${pic ? `<img class="pic" src="${esc(img(pic))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : '<div class="pic"></div>'}
+    <div style="min-width:0">
+      ${link ? `<a class="t" href="${esc(link)}" target="_blank" rel="noopener">${esc(title)}</a>` : `<div class="t">${esc(title)}</div>`}
+      ${pr != null ? `<div class="pr">${eur.format(pr)}</div>` : ''}
+      ${meta ? `<div class="meta">${meta}</div>` : ''}${desc ? `<div class="txt">${esc(desc)}</div>` : ''}
+      <div class="ago">${isNew ? '🟢 Neu · ' : ''}${esc(ago(m.ts))}</div>
+      <div class="acts">${link ? `<a class="btn go" href="${esc(link)}" target="_blank" rel="noopener">Öffnen</a>` : ''}<button type="button" data-buy ${isBought ? 'disabled' : ''}>${isBought ? 'In Buchhaltung ✓' : 'Gekauft'}</button></div>
+    </div></div>`;
+}
+function render() {
+  const q = $('sSearch').value.trim().toLowerCase(), conf = !!base();
+  const bad = conf && fails && !lastOk; // Verbindung klappt (noch) nicht: Eingabe offen lassen
+  $('sSetup').hidden = conf && !bad && !render.edit; $('sMore').hidden = !conf || !$('sSetup').hidden;
+  if (bad && !$('sUrl').value) { $('sUrl').value = LS('rs-snipe-url'); $('sKey').value = LS('rs-snipe-key'); } $('sSearch').hidden = !msgs.length;
+  const list = msgs.filter(m => !q || JSON.stringify([m.content, m.embeds]).toLowerCase().includes(q));
+  $('sFeed').innerHTML = !conf ? '' : !msgs.length ? `<div class="empty">${lastOk ? 'Noch keine Nachrichten im Kanal.' : 'Lade…'}</div>` : list.length ? list.map(card).join('') : '<div class="empty">Nichts gefunden.</div>';
+}
+function badge() {
+  const onTab = !$('paneSnipes').hidden, n = msgs.filter(m => big(m.id) > big(seen)).length, b = $('tabBtnSnipes');
+  b.innerHTML = '🎯 Snipes' + (n && !onTab ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : '');
+}
+function live(cls, txt) { $('sLive').className = 'livebar ' + cls; $('sLiveTxt').textContent = txt; }
+async function poll() {
+  clearTimeout(timer); timer = null;
+  if (!base()) { live('', 'Nicht verbunden'); render(); return; }
+  if (document.hidden) return; // im Hintergrund nichts abrufen; geht weiter, sobald die App wieder offen ist
+  try {
+    const r = await fetch(base() + '/messages', { headers: { 'x-app-key': LS('rs-snipe-key') }, cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Fehler ' + r.status);
+    const fresh = (j.messages || []).filter(m => m && m.id);
+    msgs = fresh.sort((a, b) => big(b.id) > big(a.id) ? 1 : -1);
+    fails = 0; lastOk = Date.now(); live('on', `Live · ${msgs.length} Funde · aktualisiert ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`);
+  } catch (e) { fails++; live('err', /fetch|network|load/i.test(e.message) ? 'Keine Verbindung zum Worker. Stimmt die Adresse?' : e.message); }
+  if (!$('paneSnipes').hidden) markSeenSoon();
+  render(); badge();
+  timer = setTimeout(poll, fails ? Math.min(120000, 15000 * 2 ** Math.min(fails, 3)) : 15000);
+}
+// Was du gesehen hast, ist nach ein paar Sekunden nicht mehr „neu“
+let seenT = null;
+function markSeenSoon() { clearTimeout(seenT); const top = msgs[0]?.id; seenT = setTimeout(() => { if (top && !$('paneSnipes').hidden && big(top) > big(seen)) { seen = top; LS('rs-snipe-seen', seen); badge(); } }, 4000); }
+window.addEventListener('rs-tab', e => { badge(); if (e.detail === 'snipes') { render(); if (!timer || Date.now() - lastOk > 15000) poll(); markSeenSoon(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && base() && (!timer || Date.now() - lastOk > 15000)) poll(); });
+$('sRefresh').onclick = () => poll();
+$('sSearch').addEventListener('input', render);
+$('sEdit').onclick = () => { render.edit = true; $('sUrl').value = LS('rs-snipe-url'); $('sKey').value = LS('rs-snipe-key'); $('sSetup').hidden = false; $('sUrl').focus(); };
+$('sSave').onclick = () => {
+  let u = $('sUrl').value.trim(); if (u && !/^https?:\/\//.test(u)) u = 'https://' + u;
+  if (!/^https:\/\/[^/\s]+\.[^/\s]+/.test(u)) return toast('Bitte die Worker-Adresse eintragen (beginnt mit https://).');
+  LS('rs-snipe-url', u.replace(/\/+$/, '')); LS('rs-snipe-key', $('sKey').value.trim()); msgs = []; lastOk = 0; fails = 0; render.edit = false; live('', 'Verbinde…'); render(); poll();
+};
+$('sFeed').addEventListener('click', e => {
+  const b = e.target.closest('[data-buy]'); if (!b) return;
+  const id = b.closest('.snipe').dataset.id, m = msgs.find(x => x.id === id); if (!m || !window.RSBuch) return;
+  const em = m.embeds?.[0] || {}, title = md(em.title) || md(m.content).split('\n')[0].slice(0, 80) || 'Snipe';
+  const r = window.RSBuch.add(title, priceOf(em, m)); bought.add(id); LS('rs-snipe-bought', JSON.stringify([...bought].slice(-300)));
+  b.disabled = true; b.textContent = 'In Buchhaltung ✓'; toast(`Als Nr. ${r.nrTxt} mit Einkaufspreis eingetragen`);
+});
+poll();
 }
 </script>
 </body>
