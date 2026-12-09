@@ -127,12 +127,13 @@ a{color:var(--accent)}
 @media (min-width:640px){.results{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Bereiche: Fotos | Buchhaltung */
-.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;position:sticky;top:max(6px,env(safe-area-inset-top,0px));z-index:20;box-shadow:0 6px 18px rgba(0,0,0,.35)}
-.tabs button{min-height:44px;border:0;background:transparent;color:var(--muted);border-radius:10px;font-size:14px;padding:6px 4px;white-space:nowrap;position:relative}
-.tabs .dot{position:absolute;top:5px;right:8px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;position:sticky;top:max(6px,env(safe-area-inset-top,0px));z-index:20;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tabs button{min-height:52px;border:0;background:transparent;color:var(--muted);border-radius:10px;font-size:11.5px;padding:6px 2px;white-space:nowrap;position:relative;display:flex;flex-direction:column;gap:1px;line-height:1.1}
+.tabs button .ic{font-size:19px;line-height:1}
+.tabs .dot{position:absolute;top:3px;right:6px;min-width:18px;height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
 .tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
 .pane{display:grid;gap:16px}
-body.buch #btnNew,body.snipes #btnNew{display:none!important}
+body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important}
 .pos{color:var(--accent)}.neg{color:var(--danger)}
 .bigsum{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
 .bigsum>div{flex:1 1 170px}
@@ -218,6 +219,26 @@ body.buch #btnNew,body.snipes #btnNew{display:none!important}
 .livebar.on i{background:var(--accent);box-shadow:0 0 8px var(--accent)}
 .livebar.err i{background:var(--danger)}
 .livebar button{margin-left:auto;min-height:36px;padding:4px 12px;font-size:13px}
+.plist{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.plist .ph{display:grid;grid-template-columns:104px 1fr;background:var(--raise);border-bottom:1px solid var(--line);font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.plist .ph span{padding:8px 10px}.plist .ph span:first-child{border-right:1px solid var(--line)}
+.prow{display:grid;grid-template-columns:104px 1fr;border-bottom:1px solid var(--line)}
+.prow:last-child{border-bottom:0}
+.prow:nth-child(odd){background:rgba(255,255,255,.018)}
+.pv{display:grid;grid-template-rows:1fr 1fr;border-right:1px solid var(--line)}
+.pv div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;font-variant-numeric:tabular-nums}
+.pv div+div{border-top:1px solid var(--line)}
+.pv small{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+.pv b{font-size:17px;font-weight:900;white-space:nowrap}.pv b.sm{font-size:14px}
+.pv .ek b{color:var(--fg)}.pv .vk b{color:var(--accent)}
+.pi{display:flex;gap:12px;align-items:center;padding:10px 12px;min-width:0}
+.pi img,.pi .nf{width:72px;height:90px;border-radius:9px;object-fit:cover;flex:none;border:1px solid var(--line);background:var(--raise)}
+.pi .nf{display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center;line-height:1.2}
+.pi .nm{font-weight:800;line-height:1.25;font-size:15px;word-break:break-word}
+.pi .sp{display:inline-block;white-space:nowrap;margin-top:5px;font-size:12px;font-weight:700;color:var(--accent);background:rgba(60,255,143,.08);border:1px solid rgba(60,255,143,.3);border-radius:7px;padding:1px 7px}
+.pi .ex{display:inline-block;margin-top:5px;margin-left:4px;font-size:11px;font-weight:700;color:var(--warn)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:80;display:grid;place-items:center;padding:20px}
+.zoom img{max-width:100%;max-height:80vh;border-radius:14px}
 </style>
 </head>
 <body>
@@ -228,9 +249,10 @@ body.buch #btnNew,body.snipes #btnNew{display:none!important}
     <button type="button" class="ghost" id="btnNew" hidden>Neu</button>
   </header>
   <nav class="tabs" role="tablist">
-    <button type="button" role="tab" id="tabBtnFotos" aria-selected="true">📸 Fotos</button>
-    <button type="button" role="tab" id="tabBtnBuch" aria-selected="false">📊 Buchhaltung</button>
-    <button type="button" role="tab" id="tabBtnSnipes" aria-selected="false">🎯 Snipes</button>
+    <button type="button" role="tab" id="tabBtnFotos" aria-selected="true"><span class="ic">📸</span>Fotos</button>
+    <button type="button" role="tab" id="tabBtnBuch" aria-selected="false"><span class="ic">📊</span>Buchhaltung</button>
+    <button type="button" role="tab" id="tabBtnSnipes" aria-selected="false"><span class="ic">🎯</span>Snipes</button>
+    <button type="button" role="tab" id="tabBtnPreise" aria-selected="false"><span class="ic">💶</span>Preise</button>
   </nav>
   <div class="pane" id="paneFotos">
 
@@ -332,6 +354,12 @@ body.buch #btnNew,body.snipes #btnNew{display:none!important}
       <label class="btn" style="cursor:pointer">Datei laden<input type="file" id="bImport" accept=".csv,text/csv" hidden></label>
     </div>
     <p class="note">Alles bleibt nur auf diesem Gerät. Tipp: ab und zu „Als Excel sichern“, dann hast du ein Backup. Wenn du die App vom Homescreen öffnest, hat sie einen eigenen Speicher.</p>
+  </div>
+  <div class="pane" id="panePreise" hidden>
+    <div class="bigsum"><div><div class="label" style="margin:0 0 2px">Preis-Liste</div><div class="sub">Wofür lohnt sich der Einkauf und wofür verkaufst du es?</div></div><b id="pCount" style="font-size:22px">–</b></div>
+    <input class="search" id="pSearch" type="search" placeholder="🔍 Teil suchen, z. B. Jacke" hidden>
+    <div class="plist" id="pList"><div class="empty">Lade…</div></div>
+    <p class="note">EK = höchstens so viel zahlen. VK = dafür verkaufen. Tippe auf ein Foto, um es groß zu sehen.</p>
   </div>
   <div class="pane" id="paneSnipes" hidden>
     <div class="livebar" id="sLive"><i></i><span id="sLiveTxt">Nicht verbunden</span><button type="button" id="sRefresh">Aktualisieren</button></div>
@@ -1158,9 +1186,9 @@ init();
 const $ = id => document.getElementById(id);
 const KEY = 'rs-buch';
 function showTab(t) {
-  if (!['fotos', 'buch', 'snipes'].includes(t)) t = 'fotos';
-  for (const [k, P, B] of [['fotos', 'paneFotos', 'tabBtnFotos'], ['buch', 'paneBuch', 'tabBtnBuch'], ['snipes', 'paneSnipes', 'tabBtnSnipes']]) { $(P).hidden = k !== t; $(B).setAttribute('aria-selected', String(k === t)); }
-  document.body.classList.toggle('buch', t === 'buch'); document.body.classList.toggle('snipes', t === 'snipes');
+  if (!['fotos', 'buch', 'snipes', 'preise'].includes(t)) t = 'fotos';
+  for (const [k, P, B] of [['fotos', 'paneFotos', 'tabBtnFotos'], ['buch', 'paneBuch', 'tabBtnBuch'], ['snipes', 'paneSnipes', 'tabBtnSnipes'], ['preise', 'panePreise', 'tabBtnPreise']]) { $(P).hidden = k !== t; $(B).setAttribute('aria-selected', String(k === t)); }
+  document.body.classList.toggle('buch', t === 'buch'); document.body.classList.toggle('snipes', t === 'snipes'); document.body.classList.toggle('preise', t === 'preise');
   try { localStorage.setItem('rs-tab', t); } catch {}
   if (t === 'buch') render();
   window.dispatchEvent(new CustomEvent('rs-tab', { detail: t }));
@@ -1169,6 +1197,7 @@ window.RSTab = showTab;
 $('tabBtnFotos').onclick = () => showTab('fotos');
 $('tabBtnBuch').onclick = () => showTab('buch');
 $('tabBtnSnipes').onclick = () => showTab('snipes');
+$('tabBtnPreise').onclick = () => showTab('preise');
 
 let items = [];
 try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(items)) items = []; } catch { items = []; }
@@ -1365,7 +1394,7 @@ $('bImport').onchange = async e => {
   } catch (err) { toast(err.message || 'Datei konnte nicht gelesen werden'); }
 };
 let start = 'fotos'; try { start = localStorage.getItem('rs-tab') || 'fotos'; } catch {}
-if (location.hash === '#buch') start = 'buch'; if (location.hash === '#snipes') start = 'snipes';
+if (location.hash === '#buch') start = 'buch'; if (location.hash === '#snipes') start = 'snipes'; if (location.hash === '#preise') start = 'preise';
 setTimeout(() => showTab(start), 0);
 }
 </script>
@@ -1416,7 +1445,7 @@ function render() {
 }
 function badge() {
   const onTab = !$('paneSnipes').hidden, n = msgs.filter(m => big(m.id) > big(seen)).length, b = $('tabBtnSnipes');
-  b.innerHTML = '🎯 Snipes' + (n && !onTab ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : '');
+  b.innerHTML = '<span class="ic">🎯</span>Snipes' + (n && !onTab ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : '');
 }
 function live(cls, txt) { $('sLive').className = 'livebar ' + cls; $('sLiveTxt').textContent = txt; }
 async function poll() {
@@ -1456,6 +1485,44 @@ $('sFeed').addEventListener('click', e => {
   b.disabled = true; b.textContent = 'In Buchhaltung ✓'; toast(`Als Nr. ${r.nrTxt} mit Einkaufspreis eingetragen`);
 });
 poll();
+}
+</script>
+<script>
+/* ---------- Preise: EK/VK-Liste (Daten in preise/preise.json, Fotos in preise/) ---------- */
+{
+const $ = id => document.getElementById(id);
+const eur = v => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: v % 1 ? 2 : 0 }).format(v);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let list = null, loading = null;
+async function load() {
+  try { const r = await fetch('preise/preise.json', { cache: 'no-cache' }); const j = await r.json(); list = (Array.isArray(j) ? j : j.eintraege || []).filter(x => x && x.name); }
+  catch { list = list || []; if (!list.length) $('pList').innerHTML = '<div class="empty">Preis-Liste konnte nicht geladen werden. Bitte mit Internet nochmal öffnen.</div>'; }
+  render();
+}
+function render() {
+  if (!list) return;
+  const q = $('pSearch').value.trim().toLowerCase(), real = list.filter(x => !x.beispiel);
+  $('pSearch').hidden = list.length < 6;
+  $('pCount').textContent = real.length ? `${real.length} ${real.length === 1 ? 'Teil' : 'Teile'}` : 'bald';
+  const rows = list.filter(x => !q || x.name.toLowerCase().includes(q));
+  let h = '<div class="ph"><span>EK / VK</span><span>Teil</span></div>';
+  for (const x of rows) {
+    const ek = Number(x.ek), vk = Number(x.vk), sp = isFinite(ek) && isFinite(vk) ? vk - ek : null;
+    const foto = x.foto ? (/^https?:|\//.test(x.foto) ? x.foto : 'preise/' + x.foto) : '';
+    const E = isFinite(ek) ? eur(ek) : '–', V = isFinite(vk) ? eur(vk) : '–';
+    h += `<div class="prow"><div class="pv"><div class="ek"><small>EK</small><b class="${E.length > 6 ? 'sm' : ''}">${E}</b></div><div class="vk"><small>VK</small><b class="${V.length > 6 ? 'sm' : ''}">${V}</b></div></div>
+      <div class="pi">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" data-zoom onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'nf',innerHTML:'Foto<br>folgt'}))">` : '<div class="nf">Foto<br>folgt</div>'}
+      <div style="min-width:0"><div class="nm">${esc(x.name)}</div>${sp != null ? `<span class="sp">+${eur(sp)} Spanne</span>` : ''}${x.beispiel ? '<span class="ex">Beispiel</span>' : ''}${x.notiz ? `<div class="note" style="margin-top:4px">${esc(x.notiz)}</div>` : ''}</div></div></div>`;
+  }
+  if (!rows.length) h += '<div class="empty">Nichts gefunden.</div>';
+  $('pList').innerHTML = h;
+}
+$('pSearch').addEventListener('input', render);
+$('pList').addEventListener('click', e => {
+  const im = e.target.closest('[data-zoom]'); if (!im) return;
+  const z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = `<img src="${esc(im.src)}" alt="">`; z.onclick = () => z.remove(); document.body.appendChild(z);
+});
+window.addEventListener('rs-tab', e => { if (e.detail === 'preise') load(); });
 }
 </script>
 </body>
