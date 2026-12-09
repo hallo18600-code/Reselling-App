@@ -125,6 +125,41 @@ a{color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--raise);border:1px solid var(--line);color:var(--fg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;max-width:min(92vw,480px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.err{border-color:var(--danger);color:var(--danger)}
 @media (min-width:640px){.results{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Bereiche: Fotos | Buchhaltung */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;position:sticky;top:max(6px,env(safe-area-inset-top,0px));z-index:20;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tabs button{min-height:44px;border:0;background:transparent;color:var(--muted);border-radius:10px;font-size:15px}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+.pane{display:grid;gap:16px}
+body.buch #btnNew{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:18px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat span{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.pos{color:var(--accent)}.neg{color:var(--danger)}
+.ledger{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.lrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px;border-top:1px solid var(--line);align-items:center}
+.lrow:first-child{border-top:0}
+.lhead{background:var(--raise);font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:8px 12px}
+.lhead span{text-align:right;padding-right:10px}.lhead span:last-child{padding-right:4px}
+.lname{grid-column:1/-1;display:flex;gap:6px;align-items:center}
+.lrow input{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 9px;width:100%;min-height:40px}
+.lrow input.num{text-align:right;font-variant-numeric:tabular-nums}
+.lrow input.name{font-weight:700}
+.lrow input::placeholder{color:#59615c}
+.gain{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;padding-right:4px;white-space:nowrap}
+.gain.open{color:var(--muted);font-weight:600;font-size:13px}
+.del{min-height:40px;min-width:40px;padding:0 10px;font-size:13px;color:var(--muted);flex:none}
+.del.arm{border-color:var(--danger);color:var(--danger)}
+.ltotal{background:var(--raise);border-top:2px solid var(--line);font-weight:800;font-variant-numeric:tabular-nums}
+.ltotal .lname{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ltotal span{text-align:right;white-space:nowrap;padding-right:10px;font-size:14px}.ltotal span:last-child{padding-right:4px}
+.empty{padding:22px 16px;text-align:center;color:var(--muted);font-size:14px}
+.bigsum{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.bigsum>div{flex:1 1 170px}
+.bigsum b{font-size:clamp(24px,8vw,32px);font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.search{font:inherit;font-size:16px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
 </style>
 </head>
 <body>
@@ -134,6 +169,11 @@ a{color:var(--accent)}
     <div style="flex:1"><h1>Resell-Studio</h1><div class="sub">Fotos rein, fertige Vinted-Fotos in 4K raus</div></div>
     <button type="button" class="ghost" id="btnNew" hidden>Neu</button>
   </header>
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" id="tabBtnFotos" aria-selected="true">📸 Fotos</button>
+    <button type="button" role="tab" id="tabBtnBuch" aria-selected="false">📊 Buchhaltung</button>
+  </nav>
+  <div class="pane" id="paneFotos">
 
   <label class="drop" id="drop">
     <svg viewBox="0 0 24 24" fill="none" stroke="#3cff8f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>
@@ -203,6 +243,24 @@ a{color:var(--accent)}
       <p class="note">Der Key bleibt nur auf diesem Gerät.</p>
     </div>
   </details>
+  </div>
+  <div class="pane" id="paneBuch" hidden>
+    <div class="bigsum"><div><div class="label" style="margin:0 0 2px">Gewinn gesamt</div><div class="sub" id="bSub">Noch nichts verkauft</div></div><b id="bTotal">0,00 €</b></div>
+    <button type="button" class="primary" id="bAdd">+ Artikel hinzufügen</button>
+    <input class="search" id="bSearch" type="search" placeholder="🔍 Artikel suchen…" hidden>
+    <p class="note">Tippe einfach in die Felder. <b>Gewinn = Verkauf − Einkauf − Push-Gebühren</b>, wird automatisch berechnet und gespeichert. Ohne Verkaufspreis gilt der Artikel als „noch offen“.</p>
+    <div class="ledger" id="ledger"></div>
+    <div class="stats">
+      <div class="stat"><span>Verkauft</span><b id="sSold">0</b></div>
+      <div class="stat"><span>Noch offen</span><b id="sOpen">0</b></div>
+      <div class="stat"><span>Ø Gewinn</span><b id="sAvg">–</b></div>
+    </div>
+    <div class="row2">
+      <button type="button" id="bExport">Als Excel sichern</button>
+      <label class="btn" style="cursor:pointer">Datei laden<input type="file" id="bImport" accept=".csv,text/csv" hidden></label>
+    </div>
+    <p class="note">Alles bleibt nur auf diesem Gerät. Tipp: ab und zu „Als Excel sichern“, dann hast du ein Backup. Wenn du die App vom Homescreen öffnest, hat sie einen eigenen Speicher.</p>
+  </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script>
@@ -941,6 +999,140 @@ function init() {
 }
 init();
 
+}
+</script>
+<script>
+/* ---------- Bereiche umschalten + Buchhaltung ---------- */
+{
+const $ = id => document.getElementById(id);
+const KEY = 'rs-buch';
+function showTab(t) {
+  const buch = t === 'buch';
+  $('paneFotos').hidden = buch; $('paneBuch').hidden = !buch; document.body.classList.toggle('buch', buch);
+  $('tabBtnFotos').setAttribute('aria-selected', String(!buch)); $('tabBtnBuch').setAttribute('aria-selected', String(buch));
+  try { localStorage.setItem('rs-tab', t); } catch {}
+  if (buch) render();
+}
+$('tabBtnFotos').onclick = () => showTab('fotos');
+$('tabBtnBuch').onclick = () => showTab('buch');
+
+let items = [];
+try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(items)) items = []; } catch { items = []; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { toast('Speichern nicht möglich (Speicher voll?)'); } };
+const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const fmt = v => eur.format(v || 0);
+const plain = v => v == null ? '' : v.toFixed(2).replace('.', ',');
+// "12,50", "12.5", "12,50 €", "1.200,00" → Zahl; leer → null
+function parse(t) {
+  t = String(t ?? '').replace(/[€\s]/g, '').replace(/^\+/, '');
+  if (!t) return null;
+  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else t = t.replace(',', '.');
+  const v = Number(t); return Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
+}
+const sold = it => it.vk != null;
+const gain = it => (it.vk || 0) - (it.ek || 0) - (it.push || 0);
+function toast(m) { const t = $('toast'); t.textContent = m; t.className = 'toast'; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function gainCell(el, it) {
+  if (!sold(it)) { el.className = 'gain open'; el.textContent = 'offen'; return; }
+  const g = gain(it); el.className = 'gain ' + (g < 0 ? 'neg' : 'pos'); el.textContent = fmt(g);
+}
+function render() {
+  const q = $('bSearch').value.trim().toLowerCase();
+  $('bSearch').hidden = items.length < 8;
+  const list = items.filter(it => !q || (it.name || '').toLowerCase().includes(q));
+  let h = `<div class="lrow lhead"><span>Einkauf</span><span>Verkauf</span><span>Push</span><span>Gewinn</span></div>`;
+  if (!items.length) h += `<div class="empty">Noch keine Artikel.<br>Tippe auf „+ Artikel hinzufügen“.</div>`;
+  else if (!list.length) h += `<div class="empty">Nichts gefunden.</div>`;
+  for (const it of list) h += `<div class="lrow" data-id="${it.id}">
+    <div class="lname"><input class="name" data-f="name" value="${esc(it.name || '')}" placeholder="Artikel, z. B. Nike Hoodie grau" enterkeyhint="next" aria-label="Artikel"><button type="button" class="del" aria-label="Löschen">✕</button></div>
+    <input class="num" data-f="ek" inputmode="decimal" value="${plain(it.ek)}" placeholder="0,00" aria-label="Einkauf in Euro">
+    <input class="num" data-f="vk" inputmode="decimal" value="${plain(it.vk)}" placeholder="–" aria-label="Verkauf in Euro">
+    <input class="num" data-f="push" inputmode="decimal" value="${plain(it.push)}" placeholder="0,00" aria-label="Push-Gebühren in Euro">
+    <div class="gain"></div></div>`;
+  h += `<div class="lrow ltotal"><div class="lname">Summe${q ? ' (gefiltert)' : ''}</div><span id="tEk"></span><span id="tVk"></span><span id="tPush"></span><span id="tGain"></span></div>`;
+  $('ledger').innerHTML = h;
+  for (const row of $('ledger').querySelectorAll('.lrow[data-id]')) gainCell(row.querySelector('.gain'), byId(row.dataset.id));
+  totals();
+}
+const byId = id => items.find(it => it.id === id);
+function totals() {
+  const q = $('bSearch').value.trim().toLowerCase(), list = items.filter(it => !q || (it.name || '').toLowerCase().includes(q));
+  const sum = (a, f) => a.reduce((s, it) => s + (it[f] || 0), 0);
+  const soldL = list.filter(sold), g = soldL.reduce((s, it) => s + gain(it), 0);
+  if ($('tEk')) { $('tEk').textContent = fmt(sum(list, 'ek')); $('tVk').textContent = fmt(sum(list, 'vk')); $('tPush').textContent = fmt(sum(list, 'push')); $('tGain').textContent = fmt(g); $('tGain').className = g < 0 ? 'neg' : 'pos'; }
+  const all = items.filter(sold), G = all.reduce((s, it) => s + gain(it), 0), open = items.filter(it => !sold(it));
+  $('bTotal').textContent = fmt(G); $('bTotal').className = G < 0 ? 'neg' : all.length ? 'pos' : '';
+  const bound = open.reduce((s, it) => s + (it.ek || 0) + (it.push || 0), 0);
+  $('bSub').textContent = all.length ? `aus ${all.length} verkauften Artikel${all.length === 1 ? '' : 'n'}` + (open.length ? ` · ${fmt(bound)} stecken in ${open.length} offenen` : '') : (open.length ? `${open.length} Artikel noch offen · ${fmt(bound)} investiert` : 'Noch nichts eingetragen');
+  $('sSold').textContent = all.length; $('sOpen').textContent = open.length;
+  $('sAvg').textContent = all.length ? fmt(G / all.length) : '–';
+}
+$('ledger').addEventListener('input', e => {
+  const inp = e.target, row = inp.closest('.lrow[data-id]'); if (!row) return;
+  const it = byId(row.dataset.id), f = inp.dataset.f; if (!it) return;
+  if (f === 'name') it.name = inp.value; else it[f] = parse(inp.value);
+  if (f === 'vk' && it.vk != null && !it.soldAt) it.soldAt = new Date().toISOString().slice(0, 10);
+  if (f === 'vk' && it.vk == null) delete it.soldAt;
+  gainCell(row.querySelector('.gain'), it); totals(); save();
+});
+$('ledger').addEventListener('change', e => { const inp = e.target; if (!inp.classList.contains('num')) return; const it = byId(inp.closest('.lrow').dataset.id); if (it) inp.value = plain(it[inp.dataset.f]); });
+$('ledger').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); const all = [...e.target.closest('.lrow').querySelectorAll('input')], i = all.indexOf(e.target); (all[i + 1] || e.target).focus(); if (!all[i + 1]) e.target.blur(); } });
+$('ledger').addEventListener('click', e => {
+  const b = e.target.closest('.del'); if (!b) return;
+  const row = b.closest('.lrow'), id = row.dataset.id;
+  if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Löschen?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('arm'); b.textContent = '✕'; } }, 3000); return; }
+  items = items.filter(it => it.id !== id); save(); render(); toast('Artikel gelöscht');
+});
+$('bAdd').onclick = () => {
+  const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '', ek: null, vk: null, push: null, d: new Date().toISOString().slice(0, 10) };
+  items.unshift(it); $('bSearch').value = ''; save(); render();
+  const inp = $('ledger').querySelector(`.lrow[data-id="${it.id}"] input.name`); if (inp) { inp.focus(); inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+};
+$('bSearch').addEventListener('input', render);
+
+// Excel-Export (CSV mit Semikolon und Komma, öffnet direkt richtig in Excel und Numbers)
+const cell = v => /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+$('bExport').onclick = async () => {
+  if (!items.length) return toast('Noch keine Artikel zum Sichern');
+  const rows = [['Artikel', 'Einkauf', 'Verkauf', 'Push-Gebühren', 'Gewinn', 'Eingetragen', 'Verkauft am']];
+  for (const it of [...items].reverse()) rows.push([it.name || '', plain(it.ek), plain(it.vk), plain(it.push), sold(it) ? plain(gain(it)) : 'offen', it.d || '', it.soldAt || '']);
+  const s = items.filter(sold);
+  rows.push(['Summe', plain(items.reduce((a, it) => a + (it.ek || 0), 0)), plain(items.reduce((a, it) => a + (it.vk || 0), 0)), plain(items.reduce((a, it) => a + (it.push || 0), 0)), plain(s.reduce((a, it) => a + gain(it), 0)), '', '']);
+  const csv = '﻿' + rows.map(r => r.map(v => cell(String(v))).join(';')).join('\r\n');
+  const name = `Buchhaltung_${new Date().toISOString().slice(0, 10)}.csv`, file = new File([csv], name, { type: 'text/csv' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Buchhaltung' }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+function parseCSV(t) {
+  const out = []; let row = [], v = '', q = false, sep = (t.split('\n')[0].match(/;/g) || []).length >= (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { v += '"'; i++; } else q = false; } else v += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(v); v = ''; } else if (c === '\n') { row.push(v.replace(/\r$/, '')); out.push(row); row = []; v = ''; } else v += c; }
+  if (v || row.length) { row.push(v.replace(/\r$/, '')); out.push(row); }
+  return out;
+}
+$('bImport').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const rows = parseCSV((await f.text()).replace(/^﻿/, ''));
+    const head = (rows[0] || []).map(x => x.toLowerCase());
+    if (!head[0] || !head[0].includes('artikel')) throw new Error('Das ist keine Buchhaltungs-Datei aus dieser App.');
+    const key = it => [it.name, it.ek, it.vk, it.push, it.d].join('|'), have = new Set(items.map(key)); let n = 0;
+    for (const r of rows.slice(1)) {
+      if (!r.length || !r.some(x => x.trim()) || r[0] === 'Summe') continue;
+      const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: r[0] || '', ek: parse(r[1]), vk: parse(r[2]), push: parse(r[3]), d: r[5] || new Date().toISOString().slice(0, 10) };
+      if (r[6]) it.soldAt = r[6];
+      if (have.has(key(it))) continue; have.add(key(it)); items.unshift(it); n++;
+    }
+    save(); render(); toast(n ? `${n} Artikel geladen` : 'Alle Artikel waren schon drin');
+  } catch (err) { toast(err.message || 'Datei konnte nicht gelesen werden'); }
+};
+let start = 'fotos'; try { start = localStorage.getItem('rs-tab') || 'fotos'; } catch {}
+if (location.hash === '#buch') start = 'buch';
+showTab(start);
 }
 </script>
 </body>
