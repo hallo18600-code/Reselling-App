@@ -265,6 +265,7 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
     <input type="file" id="upPhotos" accept="image/*" multiple aria-label="Fotos hinzufügen">
   </label>
   <div class="thumbs" id="thumbs" hidden></div>
+  <label class="field" id="infosBox">Was ist das Teil? (für Titel, Text und Hashtags)<input id="infos" placeholder="z. B. Ralph Lauren Hoodie grau" autocomplete="off" enterkeyhint="done"></label>
   <button type="button" id="btnNext" hidden>+ Weiteres Teil hinzufügen</button>
 
   <p class="label">1. Hintergrund wählen</p>
@@ -318,7 +319,6 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
     <div class="pair"><button type="button" data-copy="all">Alles kopieren</button><button type="button" id="btnTxt">Text sichern</button></div>
   </section>
 
-  <label class="field">Infos zum Teil (optional, für den Text)<input id="infos" placeholder="z. B. Nike, Größe M, kaum getragen, kleiner Fleck am Ärmel"></label>
 
   <details id="dSettings">
     <summary>Einstellungen <span class="count" id="keyInfo"></span></summary>
@@ -713,14 +713,32 @@ async function saveOne(item) {
 }
 
 const visible = () => document.hidden ? new Promise(ok => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); }) : Promise.resolve();
-const TEXT_MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const TEXT_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+// Google benennt Modelle oft um: die App fragt selbst ab, welche Modelle es gerade gibt (12 Std. gemerkt)
+async function liveModels(kind) {
+  let c = null; try { c = JSON.parse(localStorage.getItem('rs-models') || 'null'); } catch {}
+  if (!c || Date.now() - c.t > 432e5) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(getKey('gemini'))}`);
+      const j = await r.json(); if (!r.ok || !Array.isArray(j.models)) throw 0;
+      const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+      const all = j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, '')).filter(n => /flash/.test(n));
+      const rank = n => ver(n) * 10 - (/preview|exp/.test(n) ? 3 : 0) - (/lite/.test(n) ? 1 : 0);
+      const text = all.filter(n => !/image|tts|audio|live|embed|robot|computer|thinking|learnlm/.test(n)).sort((a, b) => rank(b) - rank(a));
+      const image = all.filter(n => /image/.test(n)).sort((a, b) => rank(b) - rank(a));
+      c = { t: Date.now(), text, image }; localStorage.setItem('rs-models', JSON.stringify(c));
+    } catch { c = c || { t: 0, text: [], image: [] }; }
+  }
+  return c[kind] || [];
+}
+const pickErr = errs => errs.find(e => e.code === 'quota') || errs.find(e => !/\b404\b/.test(e.message || '')) || errs[0];
 async function geminiJSON(prompt, images) {
   const key = getKey('gemini'); if (!key) throw { code: 'nokey' };
   const parts = [];
   for (const b of images || []) parts.push({ inline_data: { mime_type: 'image/jpeg', data: await blobB64(b) } });
   parts.push({ text: prompt });
-  let last = null, good = null; try { good = localStorage.getItem('rs-text-model'); } catch {}
-  const models = good ? [good, ...TEXT_MODELS.filter(m => m !== good)] : TEXT_MODELS;
+  const errs = []; let good = null; try { good = localStorage.getItem('rs-text-model'); } catch {}
+  const models = [...new Set([good, 'gemini-flash-latest', ...(await liveModels('text')).slice(0, 4), ...TEXT_MODELS].filter(Boolean))];
   for (const model of models) {
     let r;
     const body = JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.7 } });
@@ -732,14 +750,14 @@ async function geminiJSON(prompt, images) {
     }
     const j = await r.json().catch(() => ({})), msg = j.error?.message || '';
     if (/API key|API_KEY/i.test(msg) || r.status === 401 || (r.status === 403 && !/region|location|country/i.test(msg))) throw { code: 'badkey', message: msg };
-    if (!r.ok) { last = { code: r.status === 429 ? 'quota' : 'api', message: `${model}: ${r.status} ${msg.slice(0, 140)}` }; continue; }
+    if (!r.ok) { if (r.status === 404 && good === model) try { localStorage.removeItem('rs-text-model'); } catch {} errs.push({ code: r.status === 429 ? 'quota' : 'api', message: `${model}: ${r.status} ${msg.slice(0, 140)}` }); continue; }
     const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''), x = t.indexOf('{'), z = t.lastIndexOf('}');
     try { const o = JSON.parse(t.slice(x, z + 1)); try { localStorage.setItem('rs-text-model', model); } catch {} return o; }
-    catch { last = { code: 'api', message: `${model}: Antwort war kein gültiges JSON` }; }
+    catch { errs.push({ code: 'api', message: `${model}: Antwort war kein gültiges JSON` }); }
   }
-  throw last || { code: 'api' };
+  throw pickErr(errs) || { code: 'api' };
 }
-const tagify = s => (s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+const tagify = s => (s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
 
 async function composeLocal(cut, look) {
   const c = canvas(OUT_W, OUT_H), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
@@ -797,7 +815,7 @@ async function geminiImage(blobs, prompt) {
   const parts = []; for (const b of blobs) parts.push({ inline_data: { mime_type: 'image/jpeg', data: await blobB64(b) } });
   parts.push({ text: prompt });
   let lastErr;
-  for (const model of IMG_MODELS) {
+  for (const model of [...new Set([...(await liveModels('image')).slice(0, 3), ...IMG_MODELS])]) {
     let r;
     try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:5' } } }) }); }
     catch { throw { code: 'net' }; }
@@ -951,6 +969,123 @@ async function saveAll() {
 
 /* ---------- Anzeigentext ---------- */
 const BRANDS = ['tommy hilfiger', 'tommy', 'ralph lauren', 'polo', 'lacoste', 'nike', 'adidas', 'the north face', 'north face', 'carhartt', 'stone island', 'moncler', 'levis', "levi's", 'diesel', 'zara', 'h&m', 'champion', 'fila', 'napapijri', 'gant', 'hugo boss', 'boss', 'calvin klein', 'guess', 'dickies', 'stüssy', 'stussy', 'arcteryx', 'patagonia', 'burberry', 'massimo dutti'];
+// Wortschatz für Text und Hashtags (funktioniert auch ganz ohne KI)
+const TYPES = [
+  [/pufferjacke|puffer|daunenjacke|steppjacke/i, 'Pufferjacke', 'f', 'jacke', ['pufferjacke', 'pufferjacket', 'puffer', 'daunenjacke', 'steppjacke', 'winterjacke', 'downjacket', 'jacke', 'jacket']],
+  [/windbreaker|windjacke/i, 'Windbreaker', 'm', 'jacke', ['windbreaker', 'windjacke', 'trackjacket', 'jacke', 'jacket', 'retrojacket']],
+  [/trainingsjacke|track ?jacket|trackjacke/i, 'Trainingsjacke', 'f', 'jacke', ['trainingsjacke', 'trackjacket', 'tracktop', 'jacke', 'jacket', 'retrojacke']],
+  [/fleece/i, 'Fleecejacke', 'f', 'jacke', ['fleece', 'fleecejacke', 'fleecejacket', 'teddyfleece', 'jacke', 'jacket']],
+  [/weste|vest|gilet|bodywarmer/i, 'Weste', 'f', 'jacke', ['weste', 'vest', 'gilet', 'bodywarmer', 'pufferweste']],
+  [/mantel|coat|trench/i, 'Mantel', 'm', 'jacke', ['mantel', 'coat', 'wintermantel', 'trenchcoat', 'overcoat']],
+  [/jacke|jacket|blouson|bomber/i, 'Jacke', 'f', 'jacke', ['jacke', 'jacket', 'jacken', 'übergangsjacke', 'bomberjacke', 'outerwear']],
+  [/hoodie|hoody|kapuzenpull/i, 'Hoodie', 'm', 'pulli', ['hoodie', 'hoodies', 'hoody', 'kapuzenpullover', 'pullover', 'pulli', 'sweater', 'oversizedhoodie', 'hoodieseason']],
+  [/zip|zipper|sweatjacke/i, 'Zip Hoodie', 'm', 'pulli', ['ziphoodie', 'zipper', 'sweatjacke', 'hoodie', 'zipjacket', 'fullzip']],
+  [/strick|knit|cardigan|wollpull/i, 'Strickpullover', 'm', 'pulli', ['strickpullover', 'knit', 'knitwear', 'strick', 'pullover', 'sweater', 'cardigan', 'wollpullover']],
+  [/sweatshirt|crewneck|sweater/i, 'Sweatshirt', 'n', 'pulli', ['sweatshirt', 'crewneck', 'sweater', 'pullover', 'pulli', 'sweat']],
+  [/pullover|pulli/i, 'Pullover', 'm', 'pulli', ['pullover', 'pulli', 'sweater', 'jumper', 'knit']],
+  [/polo/i, 'Poloshirt', 'n', 'shirt', ['poloshirt', 'polo', 'poloshirts', 'shirt', 'tennisshirt']],
+  [/hemd|button.?down|oxford/i, 'Hemd', 'n', 'shirt', ['hemd', 'shirt', 'buttondown', 'oxfordshirt', 'hemden']],
+  [/longsleeve|langarm/i, 'Longsleeve', 'n', 'shirt', ['longsleeve', 'langarmshirt', 'shirt', 'tee']],
+  [/trikot|jersey/i, 'Trikot', 'n', 'shirt', ['trikot', 'jersey', 'footballshirt', 'fussballtrikot', 'retrotrikot', 'blokecore']],
+  [/t-?shirt|tee\b|shirt/i, 'T-Shirt', 'n', 'shirt', ['tshirt', 'shirt', 'tee', 'graphictee', 'oversizedtee', 'shirts']],
+  [/jeans|denim|501/i, 'Jeans', 'f', 'hose', ['jeans', 'denim', 'jeanshose', 'baggyjeans', 'straightjeans', 'denimstyle', 'vintagejeans']],
+  [/cargo/i, 'Cargohose', 'f', 'hose', ['cargohose', 'cargopants', 'cargo', 'baggypants', 'workwear', 'hose', 'pants']],
+  [/jogging|trackpants|trainingshose|sweatpants/i, 'Jogginghose', 'f', 'hose', ['jogginghose', 'trackpants', 'sweatpants', 'trainingshose', 'hose', 'pants']],
+  [/shorts|kurze hose/i, 'Shorts', 'p', 'hose', ['shorts', 'kurzehose', 'sommershorts', 'jorts']],
+  [/hose|pants|chino/i, 'Hose', 'f', 'hose', ['hose', 'pants', 'chino', 'trousers', 'hosen']],
+  [/kleid|dress/i, 'Kleid', 'n', 'kleid', ['kleid', 'dress', 'sommerkleid', 'minikleid', 'maxikleid', 'kleider']],
+  [/rock|skirt/i, 'Rock', 'm', 'kleid', ['rock', 'skirt', 'minirock', 'maxirock']],
+  [/top\b|crop/i, 'Top', 'n', 'shirt', ['top', 'croptop', 'tanktop', 'tops']],
+  [/sneaker|schuh|shoe|boots|stiefel/i, 'Sneaker', 'p', 'schuh', ['sneaker', 'sneakers', 'schuhe', 'shoes', 'kicks', 'sneakerhead']],
+  [/cap|kappe|basecap|mütze|beanie|hat\b/i, 'Cap', 'f', 'acc', ['cap', 'kappe', 'basecap', 'mütze', 'beanie', 'headwear']],
+  [/tasche|bag|rucksack|backpack/i, 'Tasche', 'f', 'acc', ['tasche', 'bag', 'umhängetasche', 'crossbody', 'rucksack']],
+];
+const COLORS = [['schwarz', 'black'], ['weiß', 'white'], ['weiss', 'white'], ['grau', 'grey'], ['dunkelblau', 'navy'], ['navy', 'navy'], ['hellblau', 'lightblue'], ['blau', 'blue'], ['rot', 'red'], ['bordeaux', 'burgundy'], ['dunkelgrün', 'darkgreen'], ['grün', 'green'], ['oliv', 'olive'], ['khaki', 'khaki'], ['beige', 'beige'], ['creme', 'cream'], ['braun', 'brown'], ['gelb', 'yellow'], ['orange', 'orange'], ['lila', 'purple'], ['rosa', 'pink'], ['pink', 'pink'], ['silber', 'silver'], ['gold', 'gold'], ['bunt', 'colorful']];
+const BRANDTAGS = {
+  'ralph lauren': ['ralphlauren', 'poloralphlauren', 'polo', 'ralph', 'rl', 'ralphlaurenvintage', 'poloralph', 'ralphlaurenpolo', 'ralphlaurenstyle'],
+  'tommy': ['tommyhilfiger', 'tommy', 'hilfiger', 'tommyjeans', 'tommyvintage', 'tommyhilfigervintage', 'th'],
+  'lacoste': ['lacoste', 'lacostevintage', 'lacostepolo', 'croco', 'lacostestyle'],
+  'nike': ['nike', 'nikevintage', 'swoosh', 'nikesportswear', 'nikeacg', 'justdoit', 'nikestyle'],
+  'adidas': ['adidas', 'adidasoriginals', 'adidasvintage', 'threestripes', 'trefoil', 'adidasstyle'],
+  'north face': ['thenorthface', 'northface', 'tnf', 'tnfnuptse', 'nuptse', 'northfacevintage'],
+  'carhartt': ['carhartt', 'carharttwip', 'carharttvintage', 'workwear', 'detroitjacket'],
+  'stone island': ['stoneisland', 'stoney', 'stoneislandjunior', 'compassbadge', 'si'],
+  'moncler': ['moncler', 'monclerjacket', 'monclermaya', 'luxury', 'designer'],
+  'levi': ['levis', 'levi', 'levis501', '501', 'levisvintage', 'levisjeans'],
+  'arc': ['arcteryx', 'arcteryxbeta', 'arcteryxvintage', 'gorpcore'],
+  'patagonia': ['patagonia', 'patagoniavintage', 'patagoniafleece', 'synchilla'],
+  'burberry': ['burberry', 'burberryvintage', 'nova', 'burberrycheck', 'designer'],
+  'stussy': ['stussy', 'stüssy', 'stussyvintage', 'stussy8ball'],
+  'napapijri': ['napapijri', 'napa', 'napapijrijacke', 'skidoo'],
+  'gant': ['gant', 'gantvintage', 'gantstyle'],
+  'hugo': ['hugoboss', 'boss', 'hugo', 'bosshugoboss'],
+  'calvin': ['calvinklein', 'ck', 'calvinkleinjeans', 'calvinkleinvintage'],
+  'champion': ['champion', 'championvintage', 'championreverseweave'],
+  'fila': ['fila', 'filavintage'], 'dickies': ['dickies', 'dickies874', 'workwear'],
+  'diesel': ['diesel', 'dieselvintage', 'dieseljeans'], 'guess': ['guess', 'guessjeans', 'guessvintage'],
+  'massimo': ['massimodutti', 'massimo'], 'zara': ['zara', 'zaraman', 'zarawoman'],
+};
+const BRANDNAMES = ['ralph lauren', 'polo ralph lauren', 'tommy hilfiger', 'tommy jeans', 'tommy', 'lacoste', 'nike', 'adidas', 'the north face', 'north face', 'carhartt', 'stone island', 'moncler', "levi's", 'levis', 'arcteryx', "arc'teryx", 'patagonia', 'burberry', 'stüssy', 'stussy', 'napapijri', 'gant', 'hugo boss', 'boss', 'calvin klein', 'champion', 'fila', 'dickies', 'diesel', 'guess', 'massimo dutti', 'zara', 'h&m', 'puma', 'reebok', 'new balance', 'asics', 'columbia', 'helly hansen', 'canada goose', 'barbour', 'fred perry', 'ellesse', 'kappa', 'umbro', 'sergio tacchini', 'vans', 'converse', 'supreme', 'palace', 'corteiz', 'trapstar', 'nike acg', 'jordan', 'off-white', 'gucci', 'prada', 'louis vuitton', 'balenciaga', 'armani', 'emporio armani', 'versace', 'dolce gabbana', 'cp company', 'c.p. company', 'peak performance', 'superdry', 'jack wolfskin', 'mammut', 'salomon', 'oakley', 'nautica', 'hollister', 'abercrombie', 'gap', 'uniqlo', 'pull&bear', 'bershka'];
+const STYLE_BY_CAT = {
+  jacke: ['winterjacke', 'winteroutfit', 'winterfashion', 'herbstoutfit', 'outerwear', 'layering', 'gorpcore', 'outdoor', 'outdoorstyle', 'techwear', 'cozy', 'jackenliebe', 'winterstyle'],
+  pulli: ['cozy', 'comfy', 'layering', 'oversized', 'oversizedfit', 'herbstoutfit', 'winteroutfit', 'loungewear', 'pulloverliebe', 'knitwear', 'sweaterweather', 'cozyvibes'],
+  shirt: ['sommeroutfit', 'summerstyle', 'summeroutfit', 'tennisstyle', 'golfstyle', 'casualfit', 'basics', 'everydaystyle', 'sommer', 'summer'],
+  hose: ['denimstyle', 'baggy', 'baggyfit', 'straightfit', 'workwear', 'pantsfit', 'bottoms', 'fitcheck'],
+  kleid: ['sommerkleid', 'dressup', 'girlstyle', 'feminin', 'dateoutfit', 'partyoutfit', 'summerdress'],
+  schuh: ['sneakerhead', 'kicks', 'sneakerfreak', 'shoegame', 'sneakeraddict', 'sneakerstyle'],
+  acc: ['accessories', 'accessoires', 'streetwearaccessories', 'details'],
+};
+const STYLE_ALL = ['vintage', 'vintagestyle', 'vintagefashion', 'vintageclothing', 'vintagekleidung', 'vintagelook', 'vintagevibes', 'retro', 'retrostyle', 'retrofashion', 'y2k', 'y2kfashion', 'y2kstyle', 'y2kaesthetic', '90s', '90sfashion', '90sstyle', '90svintage', '2000s', '00s', 'oldmoney', 'oldmoneystyle', 'oldmoneyaesthetic', 'oldmoneyoutfit', 'quietluxury', 'preppy', 'preppystyle', 'ivyleague', 'streetwear', 'streetstyle', 'streetfashion', 'streetwearfashion', 'streetwearstyle', 'urbanstyle', 'hypebeast', 'cleanfit', 'cleanlook', 'cleanstyle', 'minimalstyle', 'casual', 'casualstyle', 'gorpcore', 'blokecore', 'skater', 'skatestyle', 'hiphopfashion', 'pashanim', 'pashanimstyle', 'berlinstyle', 'scandistyle', 'aesthetic', 'outfit', 'outfitinspo', 'outfitideas', 'ootd', 'fitcheck', 'fitpic', 'fitinspo', 'fashion', 'mode', 'style', 'menswear', 'menstyle', 'herrenmode', 'damenmode', 'unisex', 'unisexfashion', 'secondhand', 'secondhandfashion', 'secondhandstyle', 'preloved', 'prelovedfashion', 'thrift', 'thrifted', 'thriftfinds', 'thriftstore', 'sustainablefashion', 'nachhaltig', 'nachhaltigemode', 'slowfashion', 'vinted', 'vintedde', 'vintedfinds', 'vintedfashion', 'vintedverkauf', 'vintedshop', 'kleiderkreisel', 'reselling', 'reseller', 'sale', 'angebot', 'trend', 'trending', 'trendy', 'fashioninspo', 'stylegram', 'instafashion', 'germany', 'deutschland'];
+const capw = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : '';
+// Aus „Ralph Lauren Hoodie grau, kaum getragen“ (und/oder den KI-Fakten) Titel, Text und viele Hashtags bauen
+function P_typeIndex(h) { let best = -1; for (const t of TYPES) { const m = h.match(t[0]); if (m && (best < 0 || m.index < best)) best = m.index; } return best; }
+function parseItem(infos, F) {
+  F = F || {}; const parts = String(infos || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+  let head = (parts[0] || '').replace(/\b(gr(ö|oe)(ß|ss)e|gr\.|size)\s*[:\-]?\s*\S+/gi, '').replace(/\s{2,}/g, ' ').trim();
+  const extra = parts.slice(1).filter(x => !/^(gr(ö|oe)(ß|ss)e|gr\.|size)\b/i.test(x));
+  const all = (head + ' ' + [F.marke, F.art, F.farbe].filter(Boolean).join(' ')).toLowerCase();
+  const brand = BRANDNAMES.find(b => all.includes(b)) || (F.marke ? String(F.marke).toLowerCase() : '');
+  const type = TYPES.find(t => t[0].test(head)) || TYPES.find(t => t[0].test(F.art || ''));
+  let color = '', inline = false;
+  for (const [de] of COLORS) { const m = head.match(new RegExp('(^|\\s)(' + de + '\\w*)(?=\\s|$)', 'i')); if (!m) continue; color = de;
+    // „blaue Jacke“ bleibt so stehen, „Hoodie grau“ wird zu „Hoodie in Grau“
+    const ti = P_typeIndex(head), ci = m.index; if (ti >= 0 && ci < ti) inline = true; else head = head.replace(m[0], '').replace(/\s{2,}/g, ' ').trim(); break; }
+  if (!color && F.farbe) color = String(F.farbe).toLowerCase();
+  if (!head) head = [F.marke, F.art].filter(Boolean).join(' ');
+  return { head, extra, brand, type, color, inline, vint: /vintage|retro|90|y2k|2000/i.test(infos + ' ' + (F.aera || '') + ' ' + (F.stil || []).join(' ')) };
+}
+function bigTags(infos, F) {
+  const P = parseItem(infos, F), t = tagify, out = [];
+  const bkey = Object.keys(BRANDTAGS).find(k => P.brand.includes(k));
+  const btags = bkey ? BRANDTAGS[bkey] : P.brand ? [t(P.brand)] : [];
+  const types = P.type ? P.type[4] : [];
+  const col = COLORS.find(c => c[0] === P.color || P.color.startsWith(c[0]));
+  const en = types.find(x => /jacket|hoodie|sweater|shirt|polo|jeans|pants|dress|sneaker|cap|bag|vest|coat|fleece|knit|tee|shorts|skirt|windbreaker|puffer|crewneck|zipper/.test(x)) || types[0];
+  out.push(...btags.slice(0, 4));
+  if (P.type) out.push(...types);
+  for (const b of btags.slice(0, 2)) for (const ty of [...new Set([types[0], en])].filter(Boolean)) out.push(b + t(ty));
+  if (col) { out.push(t(col[0]), col[1]); if (en) out.push(col[1] + t(en)); }
+  for (const ty of [...new Set([types[0], en])].filter(Boolean)) out.push('vintage' + t(ty));
+  if (en) out.push(t(en) + 'outfit', t(en) + 'style');
+  out.push(...btags.slice(4));
+  for (const b of btags.slice(0, 2).filter(b => !/vintage/.test(b))) out.push(b + 'outfit', b + 'style', 'vintage' + b);
+  for (const w of P.head.split(/\s+/)) if (w.length > 2 && !COLORS.some(c => w.toLowerCase().startsWith(c[0]))) out.push(t(w));
+  for (const st of F && F.stil || []) out.push(t(st), t(st) + 'style');
+  if (P.type) out.push(...(STYLE_BY_CAT[P.type[3]] || []));
+  if (F && F.geschlecht === 'Damen') out.push('damenmode', 'womenswear', 'girlsfashion'); else if (F && F.geschlecht === 'Herren') out.push('herrenmode', 'menswear', 'mensfashion');
+  out.push(...STYLE_ALL);
+  return [...new Set(out.map(t).filter(x => x.length > 1))];
+}
+function fromInfos(infos, F) {
+  const P = parseItem(infos, F), art = P.type ? { m: 'diesen', f: 'diese', n: 'dieses', p: 'diese' }[P.type[2]] : 'dieses';
+  let name = P.head || 'Teil'; if (!P.type && !/\bteil\b/i.test(name)) name += ' Teil';
+  const colorWord = P.color && !P.inline ? capw(P.color) : '';
+  const titel = ((P.head || (P.type ? P.type[1] : 'Kleidungsstück')).replace(/(^|\s)(\S)/g, (m, a, c) => a + c.toUpperCase()) + (colorWord ? ' ' + colorWord : '') + (P.vint && !/vintage/i.test(P.head) ? ' Vintage' : '')).slice(0, 60) + ' 🔥';
+  const look = P.type && P.type[3] === 'shirt' ? 'Old Money, Clean Fit und Sommer Looks' : P.type && P.type[3] === 'hose' ? 'Streetwear, Baggy und Clean Fits' : P.type && P.type[3] === 'jacke' ? 'Streetwear, Gorpcore und Winter Outfits' : 'Streetwear, Vintage und Old Money Looks';
+  const L = [`Hallo 👋 ich verkaufe hier ${art} ${name}${colorWord ? ' in ' + colorWord : ''}.`, '', `🔥 Perfekt für ${look}`, ...P.extra.map(x => 'ℹ️ ' + capw(x)), '✨ Zustand: siehe Bilder', '',
+    '💬 Falls du Fragen hast, melde dich gerne!', '📦 Schneller & sicherer Versand', '🤝 Bundle-Rabatt bei mehreren Teilen', '❌ Keine Rückgabe/Rücknahme'];
+  return { titel, beschreibung: L.join('\n'), hashtags: bigTags(infos, F) };
+}
 // Antwort der KI vereinheitlichen (falls sie andere Feldnamen benutzt)
 function normText(o) {
   if (Array.isArray(o)) o = o[0] || {};
@@ -1024,28 +1159,23 @@ Leerzeile
 "📦 Schneller & sicherer Versand"
 "🤝 Bundle-Rabatt bei mehreren Teilen"
 "❌ Keine Rückgabe/Rücknahme"
-Hashtags: 70 bis 90 Stück, klein, ohne #, ohne Leerzeichen, alle passend zu GENAU diesem Teil und seinem Look, damit der Algorithmus es pusht: Marke in allen Varianten (z. B. tommyhilfiger tommy tommyjeans hilfiger), Art auf Deutsch und Englisch mit Varianten (pufferjacke pufferjacket puffer daunenjacke winterjacke jacke jacket), Farbe deutsch/englisch, Material, Schnitt, Ära (90s 2000s y2k), alle passenden Stil-/Szene-Tags (vintage vintage90s retro oldmoney streetwear gorpcore pashanim cleanfit oversized techwear outdoor skater…), Geschlecht (herrenmode damenmode), Kombinationen (z. B. vintagejacke tommyhilfigerjacke vintagepuffer), Anlass/Saison (winteroutfit), plus vintagekleidung secondhand preloved vinted vintedde. Keine unpassenden Tags.
+Hashtags: 90 bis 120 Stück, klein, ohne #, ohne Leerzeichen, alle passend zu GENAU diesem Teil und seinem Look, damit der Algorithmus es pusht: Marke in allen Varianten (z. B. tommyhilfiger tommy tommyjeans hilfiger), Art auf Deutsch und Englisch mit Varianten (pufferjacke pufferjacket puffer daunenjacke winterjacke jacke jacket), Farbe deutsch/englisch, Material, Schnitt, Ära (90s 2000s y2k), alle passenden Stil-/Szene-Tags (vintage vintage90s retro oldmoney streetwear gorpcore pashanim cleanfit oversized techwear outdoor skater…), Geschlecht (herrenmode damenmode), Kombinationen (z. B. vintagejacke tommyhilfigerjacke vintagepuffer), Anlass/Saison (winteroutfit), plus vintagekleidung secondhand preloved vinted vintedde. Keine unpassenden Tags.
 JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie":"Vinted-Kategorie","preis":{"min":Zahl,"max":Zahl}}`);
       r = normText(r); r.fakten = checked;
-      if (!r.titel) r = fromFacts(checked, infos);
+      if (!r.titel) r = infos ? fromInfos(infos, checked) : fromFacts(checked, infos);
     } catch (e) {
       console.warn('Text', e);
       why = e?.code === 'badkey' ? 'Der Gemini-Key wird von Google abgelehnt. Bitte in den Einstellungen neu einfügen (aistudio.google.com/apikey).'
         : e?.code === 'quota' ? 'Gemini-Gratislimit für heute erreicht oder zu viele Anfragen auf einmal. In einer Minute nochmal versuchen.'
         : e?.code === 'net' ? 'Verbindung zu Gemini abgebrochen. Ich versuche es automatisch nochmal, sobald die App wieder offen ist, sonst „Text neu erkennen“ tippen.'
         : 'Gemini-Fehler: ' + (e?.message || 'unbekannt');
-      if (facts0) { r = fromFacts(facts0, infos); why = ''; }
+      if (facts0) { r = infos ? fromInfos(infos, facts0) : fromFacts(facts0, infos); why = ''; }
       if (e?.code === 'net' && !facts0 && !makeText.retried) { makeText.retried = true; let done = false; const once = () => { if (done || document.hidden) return; done = true; document.removeEventListener('visibilitychange', once); $('btnRetext').click(); }; document.addEventListener('visibilitychange', once); setTimeout(once, 4000); }
     }
   }
   if (!r || !r.titel) {
     if (!why) why = getKey('gemini') ? 'Gemini hat keinen Text geliefert.' : 'Kein Gemini-Key eingetragen.';
-    const t = infos ? infos.split(',')[0].trim() : 'Teil';
-    const low = infos.toLowerCase(), brand = (BRANDS.find(b => low.includes(b)) || '');
-    const style = ['vintage', 'y2k', 'oldmoney', 'streetwear', 'gorpcore', 'pashanim', 'retro', 'oversized'];
-    const tags = [...new Set([...infos.split(/[ ,]+/).map(tagify).filter(w => w.length > 2), tagify(brand), ...style, 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'cleanfit'])].filter(Boolean).slice(0, 28);
-    const head = infos ? infos.split(',')[0].trim() : 'Kleidungsstück';
-    r = { titel: (head.charAt(0).toUpperCase() + head.slice(1)).slice(0, 56) + ' 🔥', beschreibung: `Hallo 👋 ich verkaufe hier ${infos || 'dieses Teil'}.\n\n✨ Zustand: siehe Bilder\n\n💬 Falls du Fragen hast, melde dich gerne!\n📦 Schneller & sicherer Versand\n🤝 Bundle-Rabatt bei mehreren Teilen\n❌ Keine Rückgabe/Rücknahme`, hashtags: tags };
+    r = fromInfos(infos, facts0);
   }
   $('textBox').hidden = false;
   if (r.beschreibung && !/rückgabe|rücknahme/i.test(r.beschreibung)) r.beschreibung = r.beschreibung.trimEnd() + '\n❌ Keine Rückgabe/Rücknahme';
@@ -1057,8 +1187,8 @@ JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie"
   const F = r.fakten || {};
   if (r.titel && r.titel.length > 70) r.titel = r.titel.slice(0, 68).replace(/\s+\S*$/, '') ;
   if (F.marke && r.hashtags && !r.hashtags.map(tagify).includes(tagify(F.marke))) r.hashtags.unshift(F.marke);
-  if (r.hashtags && r.hashtags.length < 40) r.hashtags.push(...tagCombos(F), ...(F.stil || []), 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'streetwear', 'cleanfit', 'oldmoney');
-  $('oTags').value = [...new Set((r.hashtags || []).map(t => '#' + tagify(String(t))).filter(t => t.length > 2))].slice(0, 100).join(' ');
+  r.hashtags = [...(r.hashtags || []), ...tagCombos(F), ...bigTags(infos, r.fakten)];
+  $('oTags').value = [...new Set((r.hashtags || []).map(t => '#' + tagify(String(t))).filter(t => t.length > 2))].slice(0, 130).join(' ');
   $('oInfo').textContent = [F.marke && `Marke: ${F.marke}${F.marke_beleg ? ' (' + F.marke_beleg + ')' : ''}`, F.groesse ? `Größe: ${F.groesse}${F.groesse_beleg ? ' (' + F.groesse_beleg + ')' : ''}` : (r.fakten ? 'Größe nicht erkannt: fotografier das Etikett mit' : ''), F.korrekturen?.length && 'Prüf-KI: ' + F.korrekturen.join('; '), r.kategorie && 'Kategorie: ' + r.kategorie, r.preis && isFinite(r.preis.min) && `Preis-Idee: ${r.preis.min}–${r.preis.max} €`].filter(Boolean).join(' · ');
 }
 async function copy(text, btn) {
