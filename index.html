@@ -229,7 +229,7 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
 .pv{display:grid;grid-template-rows:1fr 1fr;border-right:1px solid var(--line)}
 .pv div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;font-variant-numeric:tabular-nums}
 .pv div+div{border-top:1px solid var(--line)}
-.pv small{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+.pv small{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted);line-height:1.1}
 .pv b{font-size:17px;font-weight:900;white-space:nowrap}.pv b.sm{font-size:14px}
 .pv .ek b{color:var(--fg)}.pv .vk b{color:var(--accent)}
 .pi{display:flex;gap:12px;align-items:center;padding:10px 12px;min-width:0}
@@ -357,11 +357,10 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
     <p class="note">Alles bleibt nur auf diesem Gerät. Tipp: ab und zu „Als Excel sichern“, dann hast du ein Backup. Wenn du die App vom Homescreen öffnest, hat sie einen eigenen Speicher.</p>
   </div>
   <div class="pane" id="panePreise" hidden>
-    <div class="bigsum"><div><div class="label" style="margin:0 0 2px">Preis-Liste</div><div class="sub">Wofür lohnt sich der Einkauf und wofür verkaufst du es?</div></div><b id="pCount" style="font-size:22px">–</b></div>
     <div class="gseg pseg" id="pSeason" role="group" aria-label="Saison"><button type="button" data-s="winter" aria-pressed="false">❄️ Herbst/Winter</button><button type="button" data-s="sommer" aria-pressed="false">☀️ Frühling/Sommer</button></div>
     <input class="search" id="pSearch" type="search" placeholder="🔍 Teil suchen, z. B. Jacke" hidden>
     <div class="plist" id="pList"><div class="empty">Lade…</div></div>
-    <p class="note">EK = höchstens so viel zahlen. VK = dafür verkaufen. Tippe auf ein Foto, um es groß zu sehen.</p>
+    <p class="note">Max. EK = höchstens so viel beim Einkauf zahlen. VK = dafür verkaufen. Tippe auf ein Foto, um es groß zu sehen.</p>
   </div>
   <div class="pane" id="paneSnipes" hidden>
     <div class="livebar" id="sLive"><i></i><span id="sLiveTxt">Nicht verbunden</span><button type="button" id="sRefresh">Aktualisieren</button></div>
@@ -1506,14 +1505,13 @@ function render() {
   const q = $('pSearch').value.trim().toLowerCase(), inS = x => !x.saison || String(x.saison).toLowerCase().startsWith(season === 'winter' ? 'w' : 's') || (season === 'winter' && /herbst/i.test(x.saison)) || (season === 'sommer' && /frühling|fruehling/i.test(x.saison)), real = list.filter(x => !x.beispiel && inS(x));
   for (const b of $('pSeason').children) b.setAttribute('aria-pressed', String(b.dataset.s === season));
   $('pSearch').hidden = list.length < 6;
-  $('pCount').textContent = real.length ? `${real.length} ${real.length === 1 ? 'Teil' : 'Teile'}` : '';
   const rows = list.filter(x => inS(x) && (!q || x.name.toLowerCase().includes(q)));
-  let h = '<div class="ph"><span>EK / VK</span><span>Teil</span></div>';
+  let h = '<div class="ph"><span>Max. EK / VK</span><span>Teil</span></div>';
   for (const x of rows) {
     const ek = Number(x.ek), vk = Number(x.vk);
     const foto = x.foto ? (/^https?:|\//.test(x.foto) ? x.foto : 'preise/' + x.foto) : '';
     const E = isFinite(ek) ? eur(ek) : '–', V = isFinite(vk) ? eur(vk) : '–';
-    h += `<div class="prow"><div class="pv"><div class="ek"><small>EK</small><b class="${E.length > 6 ? 'sm' : ''}">${E}</b></div><div class="vk"><small>VK</small><b class="${V.length > 6 ? 'sm' : ''}">${V}</b></div></div>
+    h += `<div class="prow"><div class="pv"><div class="ek"><small>MAX.<br>EK</small><b class="${E.length > 6 ? 'sm' : ''}">${E}</b></div><div class="vk"><small>VK</small><b class="${V.length > 6 ? 'sm' : ''}">${V}</b></div></div>
       <div class="pi">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" data-zoom onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'nf',innerHTML:'Foto<br>folgt'}))">` : '<div class="nf">Foto<br>folgt</div>'}
       <div style="min-width:0"><div class="nm">${esc(x.name)}</div>${x.beispiel ? '<span class="ex">Beispiel</span>' : ''}${x.notiz ? `<div class="note" style="margin-top:4px">${esc(x.notiz)}</div>` : ''}</div></div></div>`;
   }
