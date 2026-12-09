@@ -285,6 +285,24 @@ async function aiMask(img) {
     else if (a) { const px = j % RES; let near = false; for (const nb of [j - 1, j + 1, j - RES, j + RES, j - 2, j + 2, j - 2 * RES, j + 2 * RES]) { if (nb >= 0 && nb < n && lab[nb] && keep[lab[nb]] && Math.abs((nb % RES) - px) <= 2) { near = true; break; } } if (!near) a = 0; }
     md.data[j * 4 + 3] = a;
   }
+  // Hintergrundfarbe vom Bildrand schätzen (nur wenn der Rand einfarbig ist, z. B. weiße Wand, Bettlaken, Boden)
+  let bgCol = null;
+  { const rs = [], gs = [], bs = []; const take = k => { rs.push(d[k * 4]); gs.push(d[k * 4 + 1]); bs.push(d[k * 4 + 2]); };
+    for (let i = 0; i < RES; i += 4) { take(i); take(n - RES + i); take(i * RES); take(i * RES + RES - 1); }
+    const med = a => a.sort((x, y) => x - y)[a.length >> 1], c = [med(rs), med(gs), med(bs)];
+    let near = 0; for (let i = 0; i < rs.length; i++) if (Math.hypot(rs[i] - c[0], gs[i] - c[1], bs[i] - c[2]) < 30) near++;
+    if (near > rs.length * .6) bgCol = c; }
+  // Flächen in Hintergrundfarbe, die die KI nur unsicher zum Teil zählt, wieder freistellen (Reste unter den Armen, zwischen Beinen)
+  if (bgCol) {
+    const isB = k => md.data[k * 4 + 3] > 0 && m[k] < .9 && Math.hypot(d[k * 4] - bgCol[0], d[k * 4 + 1] - bgCol[1], d[k * 4 + 2] - bgCol[2]) < 32;
+    const seen = new Uint8Array(n);
+    for (let j = 0; j < n; j++) {
+      if (seen[j] || !isB(j)) continue;
+      const comp = [j], stk = [j]; seen[j] = 1;
+      while (stk.length) { const k = stk.pop(), px = k % RES; for (const nb of [k - 1, k + 1, k - RES, k + RES]) { if (nb < 0 || nb >= n || (nb === k - 1 && px === 0) || (nb === k + 1 && px === RES - 1)) continue; if (!seen[nb] && isB(nb)) { seen[nb] = 1; stk.push(nb); comp.push(nb); } } }
+      if (comp.length > 40) for (const k of comp) md.data[k * 4 + 3] = 0;
+    }
+  }
   // Löcher im Teil füllen (z. B. helle Schrift auf dem Shirt), alles was nicht vom Rand aus erreichbar ist
   const out2 = new Uint8Array(n), qq = [];
   const pushO = k => { if (!out2[k] && md.data[k * 4 + 3] < 128) { out2[k] = 1; qq.push(k); } };
@@ -298,7 +316,10 @@ async function aiMask(img) {
     hid++; const comp = [j], st2 = [j]; hl[j] = hid;
     while (st2.length) { const k = st2.pop(), px = k % RES; for (const nb of [k - 1, k + 1, k - RES, k + RES]) { if (nb < 0 || nb >= n || (nb === k - 1 && px === 0) || (nb === k + 1 && px === RES - 1)) continue; if (!hl[nb] && !out2[nb] && md.data[nb * 4 + 3] < 128) { hl[nb] = hid; st2.push(nb); comp.push(nb); } } }
     let pr = 0; for (const k of comp) pr += m[k];
-    if (comp.length < area * .004 || pr / comp.length > .12) for (const k of comp) md.data[k * 4 + 3] = 255;
+    // Hintergrundfarbe im Loch? Dann ist es echter Hintergrund (z. B. zwischen Arm und Körper) und bleibt frei
+    let cr = 0, cg = 0, cb = 0; for (const k of comp) { cr += d[k * 4]; cg += d[k * 4 + 1]; cb += d[k * 4 + 2]; }
+    const isBg = bgCol && Math.hypot(cr / comp.length - bgCol[0], cg / comp.length - bgCol[1], cb / comp.length - bgCol[2]) < 38;
+    if (!isBg && (comp.length < area * .0004 || pr / comp.length > .3)) for (const k of comp) md.data[k * 4 + 3] = 255;
   }
   mx.putImageData(md, 0, 0);
   return mc;
