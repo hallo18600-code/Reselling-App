@@ -96,6 +96,10 @@ button:disabled{opacity:.45;cursor:default}
 .tryPair{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;color:var(--muted);font-weight:700}
 .tryPair img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#fff}
 #tryOpen{text-align:center;text-decoration:none;display:grid;place-items:center;min-height:48px}
+.tstat{font-size:14px;font-weight:700;border-radius:10px;padding:8px 12px}
+.tstat.ok{background:rgba(60,255,143,.1);color:var(--accent)}
+.tstat.bad{background:rgba(255,92,92,.1);color:#ff8a8a}
+.keyInline{display:grid;gap:8px}
 .notice{font-size:14px;border-radius:12px;padding:10px 14px;background:rgba(255,181,71,.08);border:1px solid rgba(255,181,71,.3);color:var(--fg)}
 .results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .res{margin:0;position:relative}
@@ -172,6 +176,12 @@ a{color:var(--accent)}
   </section>
 
   <section class="card" id="textBox" hidden>
+    <div class="tstat" id="oStatus"></div>
+    <div class="keyInline" id="keyInline" hidden>
+      <p class="note"><b>Für die automatische Erkennung fehlt der kostenlose Gemini-Key.</b> 1. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> öffnen, mit Google anmelden, „API-Schlüssel erstellen“, kopieren. 2. Hier einfügen. Der Key bleibt nur auf diesem Gerät. Hast du die App auf dem Home-Bildschirm, musst du ihn dort einmal extra eintragen.</p>
+      <label class="field"><input id="kGemini2" type="password" autocomplete="off" placeholder="AIza… hier einfügen"></label>
+    </div>
+    <button type="button" id="btnRetext">Text neu erkennen</button>
     <div class="ohead"><b>Titel</b><button type="button" class="copy" data-copy="t">Kopieren</button></div>
     <label class="field"><input id="oTitle" aria-label="Titel"></label>
     <div class="ohead"><b>Beschreibung</b><button type="button" class="copy" data-copy="d">Kopieren</button></div>
@@ -633,16 +643,35 @@ async function saveAll() {
 
 /* ---------- Anzeigentext ---------- */
 const BRANDS = ['tommy hilfiger', 'tommy', 'ralph lauren', 'polo', 'lacoste', 'nike', 'adidas', 'the north face', 'north face', 'carhartt', 'stone island', 'moncler', 'levis', "levi's", 'diesel', 'zara', 'h&m', 'champion', 'fila', 'napapijri', 'gant', 'hugo boss', 'boss', 'calvin klein', 'guess', 'dickies', 'stüssy', 'stussy', 'arcteryx', 'patagonia', 'burberry', 'massimo dutti'];
+// Antwort der KI vereinheitlichen (falls sie andere Feldnamen benutzt)
+function normText(o) {
+  if (Array.isArray(o)) o = o[0] || {};
+  o = o || {}; const g = (...k) => { for (const x of k) if (o[x] != null && o[x] !== '') return o[x]; };
+  let d = g('beschreibung', 'description', 'text', 'desc'); if (Array.isArray(d)) d = d.join('\n');
+  let h = g('hashtags', 'tags', 'hashtag'); if (typeof h === 'string') h = h.split(/[\s,#]+/);
+  return { ...o, titel: String(g('titel', 'title', 'Titel') || '').trim(), beschreibung: String(d || '').replace(/\\n/g, '\n'), hashtags: (h || []).filter(Boolean), kategorie: g('kategorie', 'category'), preis: g('preis', 'price') };
+}
+// Notfalls Anzeige direkt aus den erkannten Fakten bauen
+function fromFacts(F, infos) {
+  F = F || {}; const cap = x => x ? String(x).charAt(0).toUpperCase() + String(x).slice(1) : '';
+  const vint = F.aera || (F.stil || []).some(x => /vintage|y2k|retro/i.test(x));
+  const titel = [F.marke, vint && 'Vintage', F.art, F.farbe, F.groesse && 'Gr. ' + F.groesse].filter(Boolean).join(' ').slice(0, 56) + ' 🔥';
+  const L = [`🔥 ${vint ? 'Vintage ' : ''}${[F.marke, F.art].filter(Boolean).join(' ') || 'Teil'}${F.aera ? ' aus den ' + F.aera : ''}`, '',
+    `🏷️ Marke: ${F.marke || 'siehe Fotos'}`, `📏 Größe: ${F.groesse || 'siehe Fotos/Etikett'}`, F.farbe && `🎨 Farbe: ${cap(F.farbe)}`, F.material && `🧵 Material: ${F.material}`, `✨ Zustand: ${F.zustand || 'siehe Fotos'}`,
+    ...(F.maengel || []).map(m => '⚠️ ' + m), '', (F.besonderheiten || []).length ? '💎 ' + F.besonderheiten.join(', ') : null, infos ? 'ℹ️ ' + infos : null, '', '📦 Schneller & sicherer Versand', '🤝 Bundle-Rabatt bei mehreren Teilen'].filter(x => x !== null && x !== false && x !== undefined);
+  const tags = [F.marke, F.linie, F.art, F.farbe, F.groesse && 'groesse' + F.groesse, ...(F.stil || []), F.geschlecht === 'Damen' ? 'damenmode' : F.geschlecht === 'Herren' ? 'herrenmode' : 'unisex', vint && 'vintage', vint && 'vintagestyle', 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'streetwear', 'cleanfit', 'oldmoney'].filter(Boolean);
+  return { titel, beschreibung: L.join('\n').replace(/\n{3,}/g, '\n\n'), hashtags: tags, fakten: F };
+}
 async function makeText() {
   const infos = $('infos').value.trim();
-  let r = null;
+  let r = null, why = '', facts0 = null;
   if (getKey('gemini')) {
     try {
       // Fotos in hoher Auflösung, damit Etiketten (Marke, Größe, Material) lesbar sind
       const images = await Promise.all(st.photos.slice(0, 6).map(p => toBlob(scaledCanvas(p.img, 1600), 'image/jpeg', .9)));
       // 1) KI 1 analysiert: nur Fakten, jeweils mit Beleg
       setProgress('KI erkennt Marke, Größe und Zustand…', .9);
-      const facts = await geminiJSON(`Du bist Experte für Second-Hand-Mode. Analysiere ALLE Fotos genau, auch Etiketten (Kragen, Innennaht, Pflegeetikett), Logos, Knöpfe, Reißverschlüsse.
+      const facts = facts0 = await geminiJSON(`Du bist Experte für Second-Hand-Mode. Analysiere ALLE Fotos genau, auch Etiketten (Kragen, Innennaht, Pflegeetikett), Logos, Knöpfe, Reißverschlüsse.
 Infos vom Verkäufer (haben Vorrang): ${infos || '(keine)'}
 Gib NUR Fakten zurück, jeweils mit Beleg wo du es siehst. Unklares = null, nie raten.
 JSON: {"art":"z. B. Pufferjacke","marke":null|"…","marke_beleg":"z. B. Flag-Logo auf der Brust","linie":null|"z. B. Tommy Jeans","groesse":null|"…","groesse_beleg":"z. B. Etikett im Kragen","material":null|"…","material_beleg":"…","farbe":"…","muster":null|"…","schnitt":null|"oversized/cropped/regular/boxy…","geschlecht":"Herren|Damen|Unisex","zustand":"Neu mit Etikett|Neu ohne Etikett|Sehr gut|Gut|Zufriedenstellend","zustand_beleg":"…","maengel":["nur sichtbare oder genannte"],"aera":null|"z. B. 90er, Y2K, 2010er","stil":["passende Szenen, z. B. vintage, oldmoney, streetwear, gorpcore, y2k"],"besonderheiten":["z. B. rotes Futter, abnehmbare Kapuze"]}`, images);
@@ -656,6 +685,7 @@ Infos vom Verkäufer (immer richtig): ${infos || '(keine)'}
 Prüfe JEDE Angabe selbst an den Fotos. Ist eine Marke oder Größe nicht eindeutig sichtbar (Logo/Etikett), setze sie auf null. Korrigiere falsche Angaben. Ergänze Fehlendes nur, wenn es klar sichtbar ist.
 Antworte NUR mit dem korrigierten JSON im selben Format und zusätzlich "korrekturen":["kurz, was du geändert hast"].`, images);
         if (!checked || !checked.art) checked = facts;
+        facts0 = checked;
       } catch (e) { console.warn('Prüfer', e); }
       // 3) KI schreibt aus den geprüften Fakten die Anzeige
       setProgress('Schreibe Titel, Beschreibung und Hashtags…', .97);
@@ -674,26 +704,30 @@ Leerzeile
 "📦 Schneller & sicherer Versand" und "🤝 Bundle-Rabatt bei mehreren Teilen"
 Hashtags: 24 bis 30, klein, ohne #, ohne Leerzeichen: Marke (+ Varianten, z. B. tommyhilfiger tommyjeans tommy), Art (deutsch und englisch), Farbe, Größe (z. B. groessem), passende Stil-Tags (vintage, vintage90s, y2k, oldmoney, streetwear, gorpcore, pashanim, retro, oversized, cleanfit…), Geschlecht (herrenmode/damenmode), plus vintagekleidung secondhand preloved vinted.
 JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie":"Vinted-Kategorie","preis":{"min":Zahl,"max":Zahl}}`);
-      r.fakten = checked;
+      r = normText(r); r.fakten = checked;
+      if (!r.titel) r = fromFacts(checked, infos);
     } catch (e) {
       console.warn('Text', e);
-      const why = e?.code === 'badkey' ? 'Der Gemini-Key wird von Google abgelehnt. Bitte in den Einstellungen neu einfügen (aistudio.google.com/apikey).'
+      why = e?.code === 'badkey' ? 'Der Gemini-Key wird von Google abgelehnt. Bitte in den Einstellungen neu einfügen (aistudio.google.com/apikey).'
         : e?.code === 'quota' ? 'Gemini-Gratislimit für heute erreicht oder zu viele Anfragen auf einmal. In einer Minute nochmal versuchen.'
         : e?.code === 'net' ? 'Keine Verbindung zu Gemini.'
         : 'Gemini-Fehler: ' + (e?.message || 'unbekannt');
-      notice(($('notice').textContent ? $('notice').textContent + ' ' : '') + why + ' Deshalb steht unten nur die Vorlage.');
+      if (facts0) { r = fromFacts(facts0, infos); why = ''; }
     }
   }
   if (!r || !r.titel) {
+    if (!why) why = getKey('gemini') ? 'Gemini hat keinen Text geliefert.' : 'Kein Gemini-Key eingetragen.';
     const t = infos ? infos.split(',')[0].trim() : 'Teil';
     const low = infos.toLowerCase(), brand = (BRANDS.find(b => low.includes(b)) || '');
     const style = ['vintage', 'y2k', 'oldmoney', 'streetwear', 'gorpcore', 'pashanim', 'retro', 'oversized'];
     const tags = [...new Set([...infos.split(/[ ,]+/).map(tagify).filter(w => w.length > 2), tagify(brand), ...style, 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'cleanfit'])].filter(Boolean).slice(0, 28);
     const head = infos ? infos.split(',')[0].trim() : 'Teil';
     r = { titel: (head.charAt(0).toUpperCase() + head.slice(1)).slice(0, 56) + ' 🔥', beschreibung: `🔥 ${infos || 'Schönes Teil, siehe Fotos'}\n\n🏷️ Marke: ${brand ? brand.replace(/\b\w/g, c => c.toUpperCase()) : 'siehe Fotos'}\n📏 Größe: siehe Fotos/Etikett\n✨ Zustand: siehe Fotos\n\n📦 Schneller & sicherer Versand\n🤝 Bundle-Rabatt bei mehreren Teilen`, hashtags: tags };
-    if (!getKey('gemini')) notice(($('notice').textContent ? $('notice').textContent + ' ' : '') + 'Damit Marke, Titel und Hashtags automatisch erkannt werden, trag einmal deinen kostenlosen Gemini-Key in den Einstellungen ein.');
   }
   $('textBox').hidden = false;
+  $('oStatus').className = 'tstat ' + (why ? 'bad' : 'ok');
+  $('oStatus').textContent = why ? '⚠️ Nur Vorlage, nicht erkannt: ' + why : '✓ Von der KI erkannt und von einer zweiten KI geprüft';
+  $('keyInline').hidden = !!getKey('gemini');
   $('oTitle').value = r.titel || ''; $('oDesc').value = r.beschreibung || '';
   const F = r.fakten || {};
   if (r.titel && r.titel.length > 70) r.titel = r.titel.slice(0, 68).replace(/\s+\S*$/, '') ;
@@ -792,6 +826,8 @@ function init() {
     try { await geminiJSON('Antworte nur mit {"ok":true}'); $('keyInfo').textContent = 'Gemini verbunden ✓'; toast('Gemini funktioniert.'); }
     catch (e) { $('keyInfo').textContent = 'Gemini-Fehler'; toast(e?.code === 'badkey' ? 'Google lehnt den Key ab. Bitte neu kopieren.' : 'Gemini: ' + (e?.message || e?.code || 'Fehler'), true); }
   };
+  $('btnRetext').onclick = async () => { const b = $('btnRetext'); b.disabled = true; go.running = true; try { await makeText(); } finally { go.running = false; setProgress(null); b.disabled = false; } };
+  $('kGemini2').addEventListener('change', async () => { $('kGemini').value = $('kGemini2').value; await saveKey(); if (getKey('gemini')) $('btnRetext').click(); });
   $('btnKeys').onclick = saveKey; $('kGemini').addEventListener('change', () => { if ($('kGemini').value.replace(/\s+/g, '') !== getKey('gemini')) saveKey(); });
   const showCat = () => $('cats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.cat === st.cat));
   try { st.cat = localStorage.getItem('rs-cat') || 'upper'; } catch {}
