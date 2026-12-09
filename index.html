@@ -134,7 +134,7 @@ a{color:var(--accent)}
   <label class="drop" id="drop">
     <svg viewBox="0 0 24 24" fill="none" stroke="#3cff8f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>
     <b>Fotos vom Teil hinzufügen</b>
-    <span>Ein oder mehrere Fotos, einfach mit dem Handy aufgenommen</span>
+    <span>Ein oder mehrere Fotos. Tipp: Fotografier auch das Etikett, dann erkennt die KI Marke und Größe.</span>
     <input type="file" id="upPhotos" accept="image/*" multiple aria-label="Fotos hinzufügen">
   </label>
   <div class="thumbs" id="thumbs" hidden></div>
@@ -198,7 +198,9 @@ a{color:var(--accent)}
 <script>
 {
 const ORT_SRC = 'ort.min.js';
-const MODEL_CHUNKS = 11, MODEL_SIZE = 44342436, RES = 1024;
+// Genaueres Modell (ISNet in voller Genauigkeit); ?m=1 nimmt das kleinere, schnellere
+const MODEL = new URLSearchParams(location.search).get('m') === '1' ? { dir: 'model/', chunks: 11, size: 44342436 } : { dir: 'model2/', chunks: 22, size: 88188479 };
+const MODEL_CHUNKS = MODEL.chunks, MODEL_SIZE = MODEL.size, RES = 1024;
 const OUT_W = 2160, OUT_H = 2700; // 4K bei 4:5
 const $ = id => document.getElementById(id);
 const st = { photos: [], seq: 0, person: null, pick: null, gender: 'm', look: null, results: [], cat: 'upper' };
@@ -235,7 +237,7 @@ async function loadModel() {
   const buf = new Uint8Array(MODEL_SIZE); let off = 0;
   for (let i = 0; i < MODEL_CHUNKS; i++) {
     busy('Lade Freisteller-KI…', off / MODEL_SIZE);
-    const r = await fetch('model/m' + String(i).padStart(2, '0') + '.bin');
+    const r = await fetch(MODEL.dir + 'm' + String(i).padStart(2, '0') + '.bin');
     if (!r.ok) throw new Error('Modell-Teil ' + i + ' fehlt (' + r.status + ')');
     const part = new Uint8Array(await r.arrayBuffer()); buf.set(part, off); off += part.length;
   }
@@ -346,8 +348,9 @@ function refineEdges(src, mask) {
   const I = new Float32Array(N), P = new Float32Array(N), A = new Float32Array(N), B = new Float32Array(N);
   for (let i = 0; i < N; i++) { I[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255; P[i] = md[i * 4 + 3] / 255; }
   // 1) Guided Filter: Maskenkante an die echte Kante im Foto ziehen
-  const r = Math.max(2, Math.round(Math.max(W, H) / 520)), eps = 1e-3;
-  {
+  const Q = Object.assign({ rd: 520, eps: 1e-3, gf: 0, lo: .05, span: .9, dc: 0, w0: .8 }, window.RS_P || {});
+  const r = Math.max(2, Math.round(Math.max(W, H) / Q.rd)), eps = Q.eps;
+  if (Q.gf) {
     const mI = boxBlur(I, W, H, r), mP = boxBlur(P, W, H, r), t = new Float32Array(N);
     for (let i = 0; i < N; i++) t[i] = I[i] * P[i];
     const mIP = boxBlur(t, W, H, r);
@@ -355,30 +358,30 @@ function refineEdges(src, mask) {
     const mII = boxBlur(t, W, H, r);
     for (let i = 0; i < N; i++) { const a = (mIP[i] - mI[i] * mP[i]) / (mII[i] - mI[i] * mI[i] + eps); A[i] = a; B[i] = mP[i] - a * mI[i]; }
   }
-  const mA = boxBlur(A, W, H, r), mB = boxBlur(B, W, H, r), band = boxBlur(P, W, H, r * 2);
+  const mA = Q.gf ? boxBlur(A, W, H, r) : A, mB = Q.gf ? boxBlur(B, W, H, r) : B, band = Q.gf ? boxBlur(P, W, H, r * 2) : P;
   const al = A; // Speicher wiederverwenden
   for (let i = 0; i < N; i++) {
     let a = P[i];
-    if (band[i] > .005 && band[i] < .995) a = mA[i] * I[i] + mB[i];
+    if (Q.gf && band[i] > .005 && band[i] < .995) a = mA[i] * I[i] + mB[i];
     a = a < 0 ? 0 : a > 1 ? 1 : a; P[i] = a; // echte Deckkraft (für die Farbberechnung)
     // 2) Kante etwas einziehen und straffen: kein heller Rand mehr außen herum
-    a = (a - .25) / .6; a = a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a);
+    a = (a - Q.lo) / Q.span; a = a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a);
     al[i] = a;
   }
   // 3) Echte Farbe der Randpixel berechnen: alten Hintergrund (B) aus der Mischfarbe herausrechnen
   const rr = r * 4, inner = new Float32Array(N), outer = new Float32Array(N);
   for (let i = 0; i < N; i++) { inner[i] = al[i] > .97 ? 1 : 0; outer[i] = al[i] < .02 ? 1 : 0; }
-  const wi = boxBlur(inner, W, H, rr), wo = boxBlur(outer, W, H, rr), tmp = new Float32Array(N), Fi = [], Bo = [];
-  for (let c = 0; c < 3; c++) {
+  const wi = Q.dc ? boxBlur(inner, W, H, rr) : inner, wo = Q.dc ? boxBlur(outer, W, H, rr) : outer, tmp = new Float32Array(N), Fi = [], Bo = [];
+  if (Q.dc) for (let c = 0; c < 3; c++) {
     for (let i = 0; i < N; i++) tmp[i] = d[i * 4 + c] * inner[i]; Fi.push(boxBlur(tmp, W, H, rr));
     for (let i = 0; i < N; i++) tmp[i] = d[i * 4 + c] * outer[i]; Bo.push(boxBlur(tmp, W, H, rr));
   }
   for (let i = 0; i < N; i++) {
     const a = al[i], j = i * 4;
-    if (a > 0 && a < .97) {
+    if (Q.dc && a > 0 && a < .97) {
       for (let c = 0; c < 3; c++) {
         const C = d[j + c], f = wi[i] > .01 ? Fi[c][i] / wi[i] : C, bg = wo[i] > .01 ? Bo[c][i] / wo[i] : C;
-        const t = P[i], solved = t > .2 ? (C - (1 - t) * bg) / t : f, w = Math.min(1, Math.max(0, (t - .8) / .2));
+        const t = P[i], solved = t > .2 ? (C - (1 - t) * bg) / t : f, w = Math.min(1, Math.max(0, (t - Q.w0) / (1 - Q.w0)));
         let v = f * (1 - w) + solved * w; if (!(v >= 0)) v = 0; if (v > 255) v = 255; d[j + c] = v;
       }
     }
@@ -387,7 +390,7 @@ function refineEdges(src, mask) {
   // 4) Farben satter: Schwarz-/Weißpunkt am Teil selbst setzen (wie in Lightroom „Auto“)
   const hist = new Uint32Array(256); let cnt = 0;
   for (let i = 0; i < N; i++) if (al[i] > .9) { const j = i * 4; hist[(d[j] * .299 + d[j + 1] * .587 + d[j + 2] * .114) | 0]++; cnt++; }
-  if (cnt > 1000) {
+  if (cnt > 1000 && !window.RS_NOLEVEL) {
     let lo = 0, hi = 255, acc = 0; while (lo < 255 && (acc += hist[lo]) < cnt * .004) lo++; acc = 0; while (hi > 0 && (acc += hist[hi]) < cnt * .004) hi--;
     // nur den Schwarzpunkt setzen und leicht Kontrast geben: dunkle Teile werden satt, nichts wird aufgehellt
     lo = Math.min(lo, 45) * .9; const lut = new Uint8ClampedArray(256);
@@ -476,6 +479,13 @@ async function composeLocal(cut, look) {
   shadow(OUT_W * .022, .26, OUT_W * .006, OUT_W * .014);
   shadow(OUT_W * .004, .42, 0, OUT_W * .002);
   x.drawImage(cut, cx - w / 2, cy - h / 2, w, h);
+  // Light-Wrap: etwas Umgebungslicht vom Boden legt sich auf die Kante des Teils, wie bei einem echten Foto
+  const lw = canvas(OUT_W, OUT_H), lx = lw.getContext('2d');
+  lx.filter = `blur(${Math.round(OUT_W * .012)}px)`; if (flip) { lx.translate(OUT_W, 0); lx.scale(-1, 1); } lx.drawImage(bg, 0, 0, OUT_W, OUT_H); lx.setTransform(1, 0, 0, 1, 0, 0); lx.filter = 'none';
+  const em = canvas(OUT_W, OUT_H), ex = em.getContext('2d');
+  ex.drawImage(sil, cx - w / 2, cy - h / 2); ex.globalCompositeOperation = 'destination-out'; ex.filter = `blur(${Math.round(OUT_W * .004)}px)`; ex.drawImage(sil, cx - w / 2, cy - h / 2); ex.drawImage(sil, cx - w / 2, cy - h / 2);
+  lx.globalCompositeOperation = 'destination-in'; lx.drawImage(em, 0, 0);
+  x.save(); x.globalAlpha = .45; x.drawImage(lw, 0, 0); x.restore();
   // Teil bekommt das gleiche Licht und Korn wie der Boden
   x.save(); x.globalCompositeOperation = 'source-atop'; const l = x.createLinearGradient(0, 0, OUT_W, OUT_H); l.addColorStop(0, 'rgba(255,250,240,.06)'); l.addColorStop(1, 'rgba(0,0,0,.06)'); x.fillStyle = l; x.fillRect(0, 0, OUT_W, OUT_H); x.restore();
   grain(x, OUT_W, OUT_H, .06);
@@ -556,7 +566,8 @@ async function go() {
   if (!st.photos.length) return;
   $('go').disabled = true; notice('');
   st.results.forEach(r => URL.revokeObjectURL(r.url)); st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true;
-  const useKey = !!getKey('gemini'); gemImgState = useKey ? null : false; $('tryBox').hidden = true; let tryDone = false;
+  let noImgUntil = 0; try { noImgUntil = +localStorage.getItem('rs-noimg') || 0; } catch {}
+  const useKey = !!getKey('gemini') && Date.now() > noImgUntil; gemImgState = useKey ? null : false; $('tryBox').hidden = true; let tryDone = false;
   const notes = new Set(), n = st.photos.length, steps = n * (st.person ? 2 : 1); let step = 0;
   try {
     for (const [i, p] of st.photos.entries()) {
@@ -598,7 +609,7 @@ async function go() {
 }
 function handleGemErr(e, notes) {
   console.warn('Gemini', e);
-  if (e?.code === 'quota') { gemImgState = false; notes.add('Gemini hat für Bilder gerade kein Gratis-Kontingent, deshalb wurde kostenlos auf deinem Gerät gearbeitet. Es wurde nichts berechnet.'); }
+  if (e?.code === 'quota') { gemImgState = false; try { localStorage.setItem('rs-noimg', Date.now() + 864e5); } catch {} notes.add('Gemini hat für Bilder gerade kein Gratis-Kontingent, deshalb wurde kostenlos auf deinem Gerät gearbeitet. Es wurde nichts berechnet.'); }
   else if (e?.code === 'badkey') { gemImgState = false; notes.add('Der Gemini-Key stimmt nicht, bitte in den Einstellungen prüfen. Fotos wurden kostenlos auf dem Gerät erstellt.'); }
   else if (e?.code === 'net') { gemImgState = false; notes.add('Keine Verbindung zu Gemini, Fotos wurden auf dem Gerät erstellt.'); }
   else if (e?.code === 'nokey') { gemImgState = false; }
@@ -627,22 +638,43 @@ async function makeText() {
   let r = null;
   if (getKey('gemini')) {
     try {
-      const images = await Promise.all(st.photos.slice(0, 4).map(p => toBlob(scaledCanvas(p.img, 1024), 'image/jpeg', .85)));
-      r = await geminiJSON(`Du bist Profi-Reseller auf Vinted (Deutschland) und schreibst eine Anzeige, die sich schnell verkauft. Die Bilder zeigen das Teil.
+      // Fotos in hoher Auflösung, damit Etiketten (Marke, Größe, Material) lesbar sind
+      const images = await Promise.all(st.photos.slice(0, 6).map(p => toBlob(scaledCanvas(p.img, 1600), 'image/jpeg', .9)));
+      // 1) KI 1 analysiert: nur Fakten, jeweils mit Beleg
+      setProgress('KI erkennt Marke, Größe und Zustand…', .9);
+      const facts = await geminiJSON(`Du bist Experte für Second-Hand-Mode. Analysiere ALLE Fotos genau, auch Etiketten (Kragen, Innennaht, Pflegeetikett), Logos, Knöpfe, Reißverschlüsse.
+Infos vom Verkäufer (haben Vorrang): ${infos || '(keine)'}
+Gib NUR Fakten zurück, jeweils mit Beleg wo du es siehst. Unklares = null, nie raten.
+JSON: {"art":"z. B. Pufferjacke","marke":null|"…","marke_beleg":"z. B. Flag-Logo auf der Brust","linie":null|"z. B. Tommy Jeans","groesse":null|"…","groesse_beleg":"z. B. Etikett im Kragen","material":null|"…","material_beleg":"…","farbe":"…","muster":null|"…","schnitt":null|"oversized/cropped/regular/boxy…","geschlecht":"Herren|Damen|Unisex","zustand":"Neu mit Etikett|Neu ohne Etikett|Sehr gut|Gut|Zufriedenstellend","zustand_beleg":"…","maengel":["nur sichtbare oder genannte"],"aera":null|"z. B. 90er, Y2K, 2010er","stil":["passende Szenen, z. B. vintage, oldmoney, streetwear, gorpcore, y2k"],"besonderheiten":["z. B. rotes Futter, abnehmbare Kapuze"]}`, images);
+      // 2) KI 2 prüft die Analyse gegen die Fotos (zweite Meinung), korrigiert oder streicht Unsicheres
+      setProgress('Zweite KI prüft die Angaben…', .94);
+      let checked = facts;
+      try {
+        checked = await geminiJSON(`Du bist ein strenger Prüfer. Eine andere KI hat diese Angaben zu dem Kleidungsstück auf den Fotos gemacht:
+${JSON.stringify(facts)}
+Infos vom Verkäufer (immer richtig): ${infos || '(keine)'}
+Prüfe JEDE Angabe selbst an den Fotos. Ist eine Marke oder Größe nicht eindeutig sichtbar (Logo/Etikett), setze sie auf null. Korrigiere falsche Angaben. Ergänze Fehlendes nur, wenn es klar sichtbar ist.
+Antworte NUR mit dem korrigierten JSON im selben Format und zusätzlich "korrekturen":["kurz, was du geändert hast"].`, images);
+        if (!checked || !checked.art) checked = facts;
+      } catch (e) { console.warn('Prüfer', e); }
+      // 3) KI schreibt aus den geprüften Fakten die Anzeige
+      setProgress('Schreibe Titel, Beschreibung und Hashtags…', .97);
+      r = await geminiJSON(`Du bist Profi-Reseller auf Vinted (Deutschland). Schreibe eine Anzeige NUR aus diesen geprüften Fakten (nichts dazuerfinden):
+${JSON.stringify(checked)}
 Infos vom Verkäufer: ${infos || '(keine)'}
-Erkenne selbst aus den Bildern: Art des Teils, Marke (Logo, Patch, Etikett, typische Details), Modell/Linie falls erkennbar, Farbe, Material, Schnitt (oversized, cropped, boxy…), Epoche/Stil (Vintage 90s, Y2K, Old Money, Streetwear, Gorpcore…). Nur Marken nennen, die wirklich erkennbar sind. Keine Größe und keine Mängel erfinden; genannte Mängel ehrlich nennen.
-Wenn das Teil älter oder retro wirkt, betone Vintage stark (z. B. "Vintage 90s", "Rare", "Y2K"), sonst nicht übertreiben.
-Titel: clean, max. 60 Zeichen, Muster "Marke Vintage/Stil Teil Farbe" + 1 passendes Emoji am Ende, z. B. "Tommy Hilfiger Vintage Pufferjacke Navy 🔥".
-Beschreibung: clean und gut lesbar, mit Emojis am Zeilenanfang, so aufgebaut:
-1. Zeile: kurzer Hook mit Emoji (z. B. "🔥 Seltene Vintage Tommy Hilfiger Puffer")
+Wenn das Teil älter/retro ist (aera gesetzt oder stil enthält vintage/y2k), betone Vintage stark, sonst nicht übertreiben.
+Titel: clean, max. 60 Zeichen, Muster "Marke Vintage/Stil Teil Farbe Größe" (nur bekannte Teile) + 1 passendes Emoji am Ende.
+Beschreibung, clean mit Emojis am Zeilenanfang:
+1. Zeile: kurzer Hook mit Emoji
 Leerzeile
-"🏷️ Marke: …", "📏 Größe: …" (nur wenn bekannt, sonst "siehe Fotos/Etikett"), "🎨 Farbe: …", "🧵 Material: …" (nur wenn bekannt), "✨ Zustand: …"
+"🏷️ Marke: …" (wenn null: "siehe Fotos"), "📏 Größe: …" (wenn null: "siehe Fotos/Etikett"), "🎨 Farbe: …", "🧵 Material: …" (nur wenn bekannt), "✨ Zustand: …", Mängel ehrlich als "⚠️ …" (nur wenn vorhanden)
 Leerzeile
-1–2 Zeilen Style-Beschreibung (wie man es kombiniert, für wen, welcher Vibe)
+1–2 Zeilen Style (wie kombinieren, welcher Vibe, Besonderheiten)
 Leerzeile
 "📦 Schneller & sicherer Versand" und "🤝 Bundle-Rabatt bei mehreren Teilen"
-Hashtags: 22 bis 30 Stück, klein, ohne #, ohne Leerzeichen, nur passende: Marke (z. B. tommyhilfiger, tommyjeans), Art (pufferjacke, pufferjacket, winterjacke), Farbe, Stil-/Szene-Tags die passen (vintage, vintage90s, y2k, oldmoney, streetwear, gorpcore, pashanim, retro, oversized, cleanfit…), Größe falls bekannt, plus vinted-typische (vintagekleidung, secondhand, preloved).
-Antworte NUR mit JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"marke":"… oder leer","kategorie":"Vinted-Kategorie","preis":{"min":Zahl,"max":Zahl}}`, images);
+Hashtags: 24 bis 30, klein, ohne #, ohne Leerzeichen: Marke (+ Varianten, z. B. tommyhilfiger tommyjeans tommy), Art (deutsch und englisch), Farbe, Größe (z. B. groessem), passende Stil-Tags (vintage, vintage90s, y2k, oldmoney, streetwear, gorpcore, pashanim, retro, oversized, cleanfit…), Geschlecht (herrenmode/damenmode), plus vintagekleidung secondhand preloved vinted.
+JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie":"Vinted-Kategorie","preis":{"min":Zahl,"max":Zahl}}`);
+      r.fakten = checked;
     } catch (e) {
       console.warn('Text', e);
       const why = e?.code === 'badkey' ? 'Der Gemini-Key wird von Google abgelehnt. Bitte in den Einstellungen neu einfügen (aistudio.google.com/apikey).'
@@ -663,8 +695,12 @@ Antworte NUR mit JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["
   }
   $('textBox').hidden = false;
   $('oTitle').value = r.titel || ''; $('oDesc').value = r.beschreibung || '';
-  $('oTags').value = (r.hashtags || []).map(t => '#' + tagify(String(t))).filter(t => t.length > 1).join(' ');
-  $('oInfo').textContent = [r.marke && 'Marke: ' + r.marke, r.kategorie && 'Kategorie: ' + r.kategorie, r.preis && isFinite(r.preis.min) && `Preis-Idee: ${r.preis.min}–${r.preis.max} €`].filter(Boolean).join(' · ');
+  const F = r.fakten || {};
+  if (r.titel && r.titel.length > 70) r.titel = r.titel.slice(0, 68).replace(/\s+\S*$/, '') ;
+  if (F.marke && r.hashtags && !r.hashtags.map(tagify).includes(tagify(F.marke))) r.hashtags.unshift(F.marke);
+  if (r.hashtags && r.hashtags.length < 20) r.hashtags.push(...(F.stil || []), 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'streetwear', 'cleanfit', 'oldmoney');
+  $('oTags').value = [...new Set((r.hashtags || []).map(t => '#' + tagify(String(t))).filter(t => t.length > 2))].slice(0, 30).join(' ');
+  $('oInfo').textContent = [F.marke && `Marke: ${F.marke}${F.marke_beleg ? ' (' + F.marke_beleg + ')' : ''}`, F.groesse ? `Größe: ${F.groesse}${F.groesse_beleg ? ' (' + F.groesse_beleg + ')' : ''}` : (r.fakten ? 'Größe nicht erkannt: fotografier das Etikett mit' : ''), F.korrekturen?.length && 'Prüf-KI: ' + F.korrekturen.join('; '), r.kategorie && 'Kategorie: ' + r.kategorie, r.preis && isFinite(r.preis.min) && `Preis-Idee: ${r.preis.min}–${r.preis.max} €`].filter(Boolean).join(' · ');
 }
 async function copy(text, btn) {
   try { await navigator.clipboard.writeText(text); }
@@ -728,6 +764,7 @@ function buildLooks() {
 }
 
 function init() {
+  if (location.hash === '#debug') window.RS = { aiMask, refineEdges, scaledCanvas, loadImg, canvas };
   buildLooks();
   $('upPhotos').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
   const drop = $('drop');
@@ -749,13 +786,13 @@ function init() {
   $('kGemini').value = getKey('gemini'); keyInfo();
   $('tryShare').onclick = tryShare;
   const saveKey = async () => {
-    const v = $('kGemini').value.replace(/\s+/g, ''); $('kGemini').value = v; setKey('gemini', v); keyInfo();
-    if (!v) return;
+    const v = $('kGemini').value.replace(/\s+/g, ''); $('kGemini').value = v; setKey('gemini', v); keyInfo(); try { localStorage.removeItem('rs-noimg'); } catch {}
+    if (!v || (saveKey.v === v && Date.now() - saveKey.t < 4000)) return; saveKey.v = v; saveKey.t = Date.now();
     $('keyInfo').textContent = 'prüfe…';
     try { await geminiJSON('Antworte nur mit {"ok":true}'); $('keyInfo').textContent = 'Gemini verbunden ✓'; toast('Gemini funktioniert.'); }
     catch (e) { $('keyInfo').textContent = 'Gemini-Fehler'; toast(e?.code === 'badkey' ? 'Google lehnt den Key ab. Bitte neu kopieren.' : 'Gemini: ' + (e?.message || e?.code || 'Fehler'), true); }
   };
-  $('btnKeys').onclick = saveKey; $('kGemini').addEventListener('change', saveKey);
+  $('btnKeys').onclick = saveKey; $('kGemini').addEventListener('change', () => { if ($('kGemini').value.replace(/\s+/g, '') !== getKey('gemini')) saveKey(); });
   const showCat = () => $('cats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.cat === st.cat));
   try { st.cat = localStorage.getItem('rs-cat') || 'upper'; } catch {}
   $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.cat = b.dataset.cat; try { localStorage.setItem('rs-cat', st.cat); } catch {} showCat(); };
