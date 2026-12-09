@@ -1,7 +1,8 @@
 {
-  "hinweis": "Beispiele. Werden durch echte Einträge ersetzt. foto = Dateiname im Ordner preise/ (leer lassen, wenn noch kein Foto da ist).",
+  "hinweis": "Beispiele. Werden durch echte Einträge ersetzt. saison = winter (Herbst/Winter) oder sommer (Frühling/Sommer). foto = Dateiname im Ordner preise/ (leer, wenn noch kein Foto da ist).",
   "eintraege": [
-    { "name": "Beispiel: Blaue shiny Pufferjacke", "ek": 100, "vk": 200, "foto": "", "beispiel": true },
-    { "name": "Beispiel: Ralph Lauren Hoodie grau", "ek": 15, "vk": 45, "foto": "", "beispiel": true }
+    { "name": "Beispiel: Blaue shiny Pufferjacke", "ek": 100, "vk": 200, "saison": "winter", "foto": "", "beispiel": true },
+    { "name": "Beispiel: Ralph Lauren Hoodie grau", "ek": 15, "vk": 45, "saison": "winter", "foto": "", "beispiel": true },
+    { "name": "Beispiel: Lacoste Polo weiß", "ek": 10, "vk": 30, "saison": "sommer", "foto": "", "beispiel": true }
   ]
 }

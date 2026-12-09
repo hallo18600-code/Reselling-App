@@ -219,6 +219,7 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
 .livebar.on i{background:var(--accent);box-shadow:0 0 8px var(--accent)}
 .livebar.err i{background:var(--danger)}
 .livebar button{margin-left:auto;min-height:36px;padding:4px 12px;font-size:13px}
+.pseg button{font-size:14px;padding:8px 6px;white-space:nowrap}
 .plist{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .plist .ph{display:grid;grid-template-columns:104px 1fr;background:var(--raise);border-bottom:1px solid var(--line);font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .plist .ph span{padding:8px 10px}.plist .ph span:first-child{border-right:1px solid var(--line)}
@@ -357,6 +358,7 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
   </div>
   <div class="pane" id="panePreise" hidden>
     <div class="bigsum"><div><div class="label" style="margin:0 0 2px">Preis-Liste</div><div class="sub">Wofür lohnt sich der Einkauf und wofür verkaufst du es?</div></div><b id="pCount" style="font-size:22px">–</b></div>
+    <div class="gseg pseg" id="pSeason" role="group" aria-label="Saison"><button type="button" data-s="winter" aria-pressed="false">❄️ Herbst/Winter</button><button type="button" data-s="sommer" aria-pressed="false">☀️ Frühling/Sommer</button></div>
     <input class="search" id="pSearch" type="search" placeholder="🔍 Teil suchen, z. B. Jacke" hidden>
     <div class="plist" id="pList"><div class="empty">Lade…</div></div>
     <p class="note">EK = höchstens so viel zahlen. VK = dafür verkaufen. Tippe auf ein Foto, um es groß zu sehen.</p>
@@ -1118,7 +1120,7 @@ function showPerson() {
     catch (err) { toast(err.message, true); }
   };
   $('cats').hidden = !st.person;
-  document.querySelectorAll('.gseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === st.gender));
+  document.querySelectorAll('.gseg:not(.pseg) button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === st.gender));
   updGo();
 }
 function pickPerson(key, img) { st.pick = key; st.person = img; showPerson(); }
@@ -1140,7 +1142,7 @@ function init() {
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
   try { st.ownUrl = localStorage.getItem('rs-model') || null; } catch {}
-  document.querySelectorAll('.gseg button').forEach(b => b.onclick = () => { st.gender = b.dataset.g; showPerson(); });
+  document.querySelectorAll('.gseg:not(.pseg) button').forEach(b => b.onclick = () => { st.gender = b.dataset.g; showPerson(); });
   showPerson();
   $('go').onclick = go; $('saveAll').onclick = saveAll;
   $('buchLinkBtn').onclick = () => { const t = st.teile[st.shown]; if (t?.buch) window.RSBuch.open(t.buch.id); };
@@ -1493,7 +1495,7 @@ poll();
 const $ = id => document.getElementById(id);
 const eur = v => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: v % 1 ? 2 : 0 }).format(v);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let list = null, loading = null;
+let list = null, season = (() => { try { const v = localStorage.getItem('rs-saison'); if (v) return v; } catch {} const m = new Date().getMonth(); return m >= 8 || m <= 1 ? 'winter' : 'sommer'; })();
 async function load() {
   try { const r = await fetch('preise/preise.json', { cache: 'no-cache' }); const j = await r.json(); list = (Array.isArray(j) ? j : j.eintraege || []).filter(x => x && x.name); }
   catch { list = list || []; if (!list.length) $('pList').innerHTML = '<div class="empty">Preis-Liste konnte nicht geladen werden. Bitte mit Internet nochmal öffnen.</div>'; }
@@ -1501,10 +1503,11 @@ async function load() {
 }
 function render() {
   if (!list) return;
-  const q = $('pSearch').value.trim().toLowerCase(), real = list.filter(x => !x.beispiel);
+  const q = $('pSearch').value.trim().toLowerCase(), inS = x => !x.saison || String(x.saison).toLowerCase().startsWith(season === 'winter' ? 'w' : 's') || (season === 'winter' && /herbst/i.test(x.saison)) || (season === 'sommer' && /frühling|fruehling/i.test(x.saison)), real = list.filter(x => !x.beispiel && inS(x));
+  for (const b of $('pSeason').children) b.setAttribute('aria-pressed', String(b.dataset.s === season));
   $('pSearch').hidden = list.length < 6;
-  $('pCount').textContent = real.length ? `${real.length} ${real.length === 1 ? 'Teil' : 'Teile'}` : 'bald';
-  const rows = list.filter(x => !q || x.name.toLowerCase().includes(q));
+  $('pCount').textContent = real.length ? `${real.length} ${real.length === 1 ? 'Teil' : 'Teile'}` : '';
+  const rows = list.filter(x => inS(x) && (!q || x.name.toLowerCase().includes(q)));
   let h = '<div class="ph"><span>EK / VK</span><span>Teil</span></div>';
   for (const x of rows) {
     const ek = Number(x.ek), vk = Number(x.vk);
@@ -1514,10 +1517,11 @@ function render() {
       <div class="pi">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" data-zoom onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'nf',innerHTML:'Foto<br>folgt'}))">` : '<div class="nf">Foto<br>folgt</div>'}
       <div style="min-width:0"><div class="nm">${esc(x.name)}</div>${x.beispiel ? '<span class="ex">Beispiel</span>' : ''}${x.notiz ? `<div class="note" style="margin-top:4px">${esc(x.notiz)}</div>` : ''}</div></div></div>`;
   }
-  if (!rows.length) h += '<div class="empty">Nichts gefunden.</div>';
+  if (!rows.length) h += `<div class="empty">${q ? 'Nichts gefunden.' : 'Für diese Saison noch keine Teile.'}</div>`;
   $('pList').innerHTML = h;
 }
 $('pSearch').addEventListener('input', render);
+$('pSeason').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; season = b.dataset.s; try { localStorage.setItem('rs-saison', season); } catch {} render(); });
 $('pList').addEventListener('click', e => {
   const im = e.target.closest('[data-zoom]'); if (!im) return;
   const z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = `<img src="${esc(im.src)}" alt="">`; z.onclick = () => z.remove(); document.body.appendChild(z);
