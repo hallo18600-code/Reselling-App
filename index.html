@@ -651,15 +651,27 @@ function normText(o) {
   let h = g('hashtags', 'tags', 'hashtag'); if (typeof h === 'string') h = h.split(/[\s,#]+/);
   return { ...o, titel: String(g('titel', 'title', 'Titel') || '').trim(), beschreibung: String(d || '').replace(/\\n/g, '\n'), hashtags: (h || []).filter(Boolean), kategorie: g('kategorie', 'category'), preis: g('preis', 'price') };
 }
+// Zusätzliche, zum Teil passende Hashtag-Kombinationen (Marke × Art, Stil × Art …)
+function tagCombos(F) {
+  F = F || {}; const t = x => tagify(x || ''), m = t(F.marke), a = t(F.art), f = t(F.farbe), out = [];
+  const arts = [a, a.replace(/jacke$/, 'jacket'), a.replace(/jacke$/, ''), F.art && /jacke/i.test(F.art) ? 'jacke' : ''].filter(Boolean);
+  for (const x of arts) { if (m) out.push(m + x); if (f) out.push(f + x); out.push('vintage' + x); }
+  for (const st of F.stil || []) { out.push(t(st)); if (a) out.push(t(st) + a); out.push(t(st) + 'style', t(st) + 'outfit'); }
+  if (m) out.push(m + 'vintage', 'vintage' + m, m + 'outfit');
+  if (F.aera) out.push(t(F.aera) + 'vintage', t(F.aera) + 'style');
+  return out.filter(x => x.length > 3);
+}
 // Notfalls Anzeige direkt aus den erkannten Fakten bauen
 function fromFacts(F, infos) {
   F = F || {}; const cap = x => x ? String(x).charAt(0).toUpperCase() + String(x).slice(1) : '';
   const vint = F.aera || (F.stil || []).some(x => /vintage|y2k|retro/i.test(x));
-  const titel = [F.marke, vint && 'Vintage', F.art, F.farbe, F.groesse && 'Gr. ' + F.groesse].filter(Boolean).join(' ').slice(0, 56) + ' 🔥';
-  const L = [`🔥 ${vint ? 'Vintage ' : ''}${[F.marke, F.art].filter(Boolean).join(' ') || 'Teil'}${F.aera ? ' aus den ' + F.aera : ''}`, '',
-    `🏷️ Marke: ${F.marke || 'siehe Fotos'}`, `📏 Größe: ${F.groesse || 'siehe Fotos/Etikett'}`, F.farbe && `🎨 Farbe: ${cap(F.farbe)}`, F.material && `🧵 Material: ${F.material}`, `✨ Zustand: ${F.zustand || 'siehe Fotos'}`,
-    ...(F.maengel || []).map(m => '⚠️ ' + m), '', (F.besonderheiten || []).length ? '💎 ' + F.besonderheiten.join(', ') : null, infos ? 'ℹ️ ' + infos : null, '', '📦 Schneller & sicherer Versand', '🤝 Bundle-Rabatt bei mehreren Teilen'].filter(x => x !== null && x !== false && x !== undefined);
-  const tags = [F.marke, F.linie, F.art, F.farbe, F.groesse && 'groesse' + F.groesse, ...(F.stil || []), F.geschlecht === 'Damen' ? 'damenmode' : F.geschlecht === 'Herren' ? 'herrenmode' : 'unisex', vint && 'vintage', vint && 'vintagestyle', 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'streetwear', 'cleanfit', 'oldmoney'].filter(Boolean);
+  const titel = [F.marke, vint && 'Vintage', F.art, F.farbe, (F.besonderheiten || [])[0]].filter(Boolean).join(' ').slice(0, 56) + ' 🔥';
+  const what = [F.marke, F.linie && F.linie !== F.marke ? F.linie : null, vint && 'Vintage', F.art].filter(Boolean).join(' ') || 'dieses Teil';
+  const L = [`Hallo 👋 ich verkaufe hier ${what}${F.farbe ? ' in ' + F.farbe : ''}${F.aera ? ' im ' + F.aera + ' Style' : ''}.`, '',
+    F.schnitt && `🔥 ${cap(F.schnitt)} Fit, ${(F.stil || []).slice(0, 3).join(', ') || 'zeitloser Look'}`, (F.besonderheiten || []).length ? '💎 ' + F.besonderheiten.join(', ') : null, F.material && `🧵 ${F.material}`,
+    ...(F.maengel || []).map(m => '⚠️ ' + m), infos ? 'ℹ️ ' + infos : null, '✨ Zustand: siehe Bilder', '',
+    '💬 Falls du Fragen hast, melde dich gerne!', '📦 Schneller & sicherer Versand', '🤝 Bundle-Rabatt bei mehreren Teilen', '❌ Keine Rückgabe/Rücknahme'].filter(x => x !== null && x !== false && x !== undefined && x !== '' || x === '');
+  const tags = [F.marke, F.linie, F.art, F.farbe, ...tagCombos(F), ...(F.stil || []), F.geschlecht === 'Damen' ? 'damenmode' : F.geschlecht === 'Herren' ? 'herrenmode' : 'unisex', vint && 'vintage', vint && 'vintagestyle', 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'streetwear', 'cleanfit', 'oldmoney'].filter(Boolean);
   return { titel, beschreibung: L.join('\n').replace(/\n{3,}/g, '\n\n'), hashtags: tags, fakten: F };
 }
 async function makeText() {
@@ -693,16 +705,18 @@ Antworte NUR mit dem korrigierten JSON im selben Format und zusätzlich "korrekt
 ${JSON.stringify(checked)}
 Infos vom Verkäufer: ${infos || '(keine)'}
 Wenn das Teil älter/retro ist (aera gesetzt oder stil enthält vintage/y2k), betone Vintage stark, sonst nicht übertreiben.
-Titel: clean, max. 60 Zeichen, Muster "Marke Vintage/Stil Teil Farbe Größe" (nur bekannte Teile) + 1 passendes Emoji am Ende.
-Beschreibung, clean mit Emojis am Zeilenanfang:
-1. Zeile: kurzer Hook mit Emoji
+Titel: clean, max. 60 Zeichen, ganz spezifisch zu diesem Teil: "Marke (Linie) Vintage/Stil Teil Farbe Besonderheit" (nur bekannte Teile, keine Größe) + 1 passendes Emoji am Ende.
+Beschreibung: attraktiv, clean, mit Emojis, OHNE Größe (steht bei Vinted schon), genau so aufgebaut:
+"Hallo 👋 ich verkaufe hier meine/meinen [Marke + Teil kurz und knackig beschrieben, mit Vibe]."
 Leerzeile
-"🏷️ Marke: …" (wenn null: "siehe Fotos"), "📏 Größe: …" (wenn null: "siehe Fotos/Etikett"), "🎨 Farbe: …", "🧵 Material: …" (nur wenn bekannt), "✨ Zustand: …", Mängel ehrlich als "⚠️ …" (nur wenn vorhanden)
+2–3 kurze Zeilen mit Emoji am Anfang zu Look, Details und Besonderheiten (z. B. "🔥 …", "💎 …", "🧥 …"), Mängel ehrlich als "⚠️ …" (nur wenn vorhanden)
+"✨ Zustand: siehe Bilder"
 Leerzeile
-1–2 Zeilen Style (wie kombinieren, welcher Vibe, Besonderheiten)
-Leerzeile
-"📦 Schneller & sicherer Versand" und "🤝 Bundle-Rabatt bei mehreren Teilen"
-Hashtags: 24 bis 30, klein, ohne #, ohne Leerzeichen: Marke (+ Varianten, z. B. tommyhilfiger tommyjeans tommy), Art (deutsch und englisch), Farbe, Größe (z. B. groessem), passende Stil-Tags (vintage, vintage90s, y2k, oldmoney, streetwear, gorpcore, pashanim, retro, oversized, cleanfit…), Geschlecht (herrenmode/damenmode), plus vintagekleidung secondhand preloved vinted.
+"💬 Falls du Fragen hast, melde dich gerne!"
+"📦 Schneller & sicherer Versand"
+"🤝 Bundle-Rabatt bei mehreren Teilen"
+"❌ Keine Rückgabe/Rücknahme"
+Hashtags: 70 bis 90 Stück, klein, ohne #, ohne Leerzeichen, alle passend zu GENAU diesem Teil und seinem Look, damit der Algorithmus es pusht: Marke in allen Varianten (z. B. tommyhilfiger tommy tommyjeans hilfiger), Art auf Deutsch und Englisch mit Varianten (pufferjacke pufferjacket puffer daunenjacke winterjacke jacke jacket), Farbe deutsch/englisch, Material, Schnitt, Ära (90s 2000s y2k), alle passenden Stil-/Szene-Tags (vintage vintage90s retro oldmoney streetwear gorpcore pashanim cleanfit oversized techwear outdoor skater…), Geschlecht (herrenmode damenmode), Kombinationen (z. B. vintagejacke tommyhilfigerjacke vintagepuffer), Anlass/Saison (winteroutfit), plus vintagekleidung secondhand preloved vinted vintedde. Keine unpassenden Tags.
 JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie":"Vinted-Kategorie","preis":{"min":Zahl,"max":Zahl}}`);
       r = normText(r); r.fakten = checked;
       if (!r.titel) r = fromFacts(checked, infos);
@@ -722,9 +736,11 @@ JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie"
     const style = ['vintage', 'y2k', 'oldmoney', 'streetwear', 'gorpcore', 'pashanim', 'retro', 'oversized'];
     const tags = [...new Set([...infos.split(/[ ,]+/).map(tagify).filter(w => w.length > 2), tagify(brand), ...style, 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'cleanfit'])].filter(Boolean).slice(0, 28);
     const head = infos ? infos.split(',')[0].trim() : 'Teil';
-    r = { titel: (head.charAt(0).toUpperCase() + head.slice(1)).slice(0, 56) + ' 🔥', beschreibung: `🔥 ${infos || 'Schönes Teil, siehe Fotos'}\n\n🏷️ Marke: ${brand ? brand.replace(/\b\w/g, c => c.toUpperCase()) : 'siehe Fotos'}\n📏 Größe: siehe Fotos/Etikett\n✨ Zustand: siehe Fotos\n\n📦 Schneller & sicherer Versand\n🤝 Bundle-Rabatt bei mehreren Teilen`, hashtags: tags };
+    r = { titel: (head.charAt(0).toUpperCase() + head.slice(1)).slice(0, 56) + ' 🔥', beschreibung: `Hallo 👋 ich verkaufe hier ${infos || 'dieses Teil'}.\n\n✨ Zustand: siehe Bilder\n\n💬 Falls du Fragen hast, melde dich gerne!\n📦 Schneller & sicherer Versand\n🤝 Bundle-Rabatt bei mehreren Teilen\n❌ Keine Rückgabe/Rücknahme`, hashtags: tags };
   }
   $('textBox').hidden = false;
+  if (r.beschreibung && !/rückgabe|rücknahme/i.test(r.beschreibung)) r.beschreibung = r.beschreibung.trimEnd() + '\n❌ Keine Rückgabe/Rücknahme';
+  if (r.beschreibung) r.beschreibung = r.beschreibung.replace(/^.*📏.*$\n?/gm, '');
   $('oStatus').className = 'tstat ' + (why ? 'bad' : 'ok');
   $('oStatus').textContent = why ? '⚠️ Nur Vorlage, nicht erkannt: ' + why : '✓ Von der KI erkannt und von einer zweiten KI geprüft';
   $('keyInline').hidden = !!getKey('gemini');
@@ -732,8 +748,8 @@ JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie"
   const F = r.fakten || {};
   if (r.titel && r.titel.length > 70) r.titel = r.titel.slice(0, 68).replace(/\s+\S*$/, '') ;
   if (F.marke && r.hashtags && !r.hashtags.map(tagify).includes(tagify(F.marke))) r.hashtags.unshift(F.marke);
-  if (r.hashtags && r.hashtags.length < 20) r.hashtags.push(...(F.stil || []), 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'streetwear', 'cleanfit', 'oldmoney');
-  $('oTags').value = [...new Set((r.hashtags || []).map(t => '#' + tagify(String(t))).filter(t => t.length > 2))].slice(0, 30).join(' ');
+  if (r.hashtags && r.hashtags.length < 40) r.hashtags.push(...tagCombos(F), ...(F.stil || []), 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'streetwear', 'cleanfit', 'oldmoney');
+  $('oTags').value = [...new Set((r.hashtags || []).map(t => '#' + tagify(String(t))).filter(t => t.length > 2))].slice(0, 100).join(' ');
   $('oInfo').textContent = [F.marke && `Marke: ${F.marke}${F.marke_beleg ? ' (' + F.marke_beleg + ')' : ''}`, F.groesse ? `Größe: ${F.groesse}${F.groesse_beleg ? ' (' + F.groesse_beleg + ')' : ''}` : (r.fakten ? 'Größe nicht erkannt: fotografier das Etikett mit' : ''), F.korrekturen?.length && 'Prüf-KI: ' + F.korrekturen.join('; '), r.kategorie && 'Kategorie: ' + r.kategorie, r.preis && isFinite(r.preis.min) && `Preis-Idee: ${r.preis.min}–${r.preis.max} €`].filter(Boolean).join(' · ');
 }
 async function copy(text, btn) {
