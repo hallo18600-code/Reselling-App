@@ -1507,12 +1507,12 @@ function render() {
   const rows = list.filter(x => !q || x.name.toLowerCase().includes(q));
   let h = '<div class="ph"><span>EK / VK</span><span>Teil</span></div>';
   for (const x of rows) {
-    const ek = Number(x.ek), vk = Number(x.vk), sp = isFinite(ek) && isFinite(vk) ? vk - ek : null;
+    const ek = Number(x.ek), vk = Number(x.vk);
     const foto = x.foto ? (/^https?:|\//.test(x.foto) ? x.foto : 'preise/' + x.foto) : '';
     const E = isFinite(ek) ? eur(ek) : '–', V = isFinite(vk) ? eur(vk) : '–';
     h += `<div class="prow"><div class="pv"><div class="ek"><small>EK</small><b class="${E.length > 6 ? 'sm' : ''}">${E}</b></div><div class="vk"><small>VK</small><b class="${V.length > 6 ? 'sm' : ''}">${V}</b></div></div>
       <div class="pi">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" data-zoom onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'nf',innerHTML:'Foto<br>folgt'}))">` : '<div class="nf">Foto<br>folgt</div>'}
-      <div style="min-width:0"><div class="nm">${esc(x.name)}</div>${sp != null ? `<span class="sp">+${eur(sp)} Spanne</span>` : ''}${x.beispiel ? '<span class="ex">Beispiel</span>' : ''}${x.notiz ? `<div class="note" style="margin-top:4px">${esc(x.notiz)}</div>` : ''}</div></div></div>`;
+      <div style="min-width:0"><div class="nm">${esc(x.name)}</div>${x.beispiel ? '<span class="ex">Beispiel</span>' : ''}${x.notiz ? `<div class="note" style="margin-top:4px">${esc(x.notiz)}</div>` : ''}</div></div></div>`;
   }
   if (!rows.length) h += '<div class="empty">Nichts gefunden.</div>';
   $('pList').innerHTML = h;
