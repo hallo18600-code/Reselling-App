@@ -132,34 +132,74 @@ a{color:var(--accent)}
 .tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
 .pane{display:grid;gap:16px}
 body.buch #btnNew{display:none!important}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
-.stat b{display:block;font-size:18px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat span{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .pos{color:var(--accent)}.neg{color:var(--danger)}
-.ledger{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.lrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px;border-top:1px solid var(--line);align-items:center}
-.lrow:first-child{border-top:0}
-.lhead{background:var(--raise);font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:8px 12px}
-.lhead span{text-align:right;padding-right:10px}.lhead span:last-child{padding-right:4px}
-.lname{grid-column:1/-1;display:flex;gap:6px;align-items:center}
-.lrow input{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 9px;width:100%;min-height:40px}
-.lrow input.num{text-align:right;font-variant-numeric:tabular-nums}
-.lrow input.name{font-weight:700}
-.lrow input::placeholder{color:#59615c}
-.gain{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;padding-right:4px;white-space:nowrap}
-.gain.open{color:var(--muted);font-weight:600;font-size:13px}
-.del{min-height:40px;min-width:40px;padding:0 10px;font-size:13px;color:var(--muted);flex:none}
-.del.arm{border-color:var(--danger);color:var(--danger)}
-.ltotal{background:var(--raise);border-top:2px solid var(--line);font-weight:800;font-variant-numeric:tabular-nums}
-.ltotal .lname{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.ltotal span{text-align:right;white-space:nowrap;padding-right:10px;font-size:14px}.ltotal span:last-child{padding-right:4px}
-.empty{padding:22px 16px;text-align:center;color:var(--muted);font-size:14px}
 .bigsum{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
 .bigsum>div{flex:1 1 170px}
 .bigsum b{font-size:clamp(24px,8vw,32px);font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:18px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chips button{min-height:36px;padding:4px 12px;font-size:13px;border-radius:999px;white-space:nowrap;flex:none}
+.chips button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:rgba(60,255,143,.08)}
+.chips button .n{color:var(--muted);font-weight:600;margin-left:2px}
+/* Tabelle im Excel-Stil */
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}
+.sheet table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.sheet col.c-nr{width:30px}.sheet col.c-m{width:56px}.sheet col.c-p{width:48px}.sheet col.c-g{width:64px}
+.sheet th{background:var(--raise);color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:8px 5px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.sheet th:nth-child(-n+2){text-align:left}
+.sheet td{padding:9px 5px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:right;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet th:last-child,.sheet td:last-child{border-right:0}
+.sheet tbody tr{cursor:pointer}
+.sheet tbody tr:nth-child(even) td{background:rgba(255,255,255,.018)}
+.sheet tbody tr:active td{background:rgba(60,255,143,.07)}
+.sheet tbody tr.hl td{background:rgba(60,255,143,.12)}
+.sheet td.nr{color:var(--muted);font-size:11px;text-align:left;padding-left:6px;font-weight:700}
+.sheet td.art{text-align:left;white-space:normal;font-weight:700;line-height:1.25;word-break:break-word;display:table-cell}
+.sheet td.art span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sheet td.art small{display:block;font-weight:600;font-size:11px;color:var(--warn)}
+.sheet td.g{font-weight:800}
+.sheet td.open{color:var(--muted);font-weight:600;font-size:12px}
+.sheet td.dim{color:#59615c}
+.sheet tr.old td.nr{color:var(--warn)}
+.sheet tfoot td{background:var(--raise);font-weight:800;border-top:3px double var(--line);border-bottom:0;font-size:12.5px}
+.sheet tfoot td:first-child{text-align:left;color:var(--muted);font-size:10px;letter-spacing:.05em;text-transform:uppercase}
+.empty{padding:22px 16px;text-align:center;color:var(--muted);font-size:14px}
+.warnbox{background:rgba(255,181,71,.08);border:1px solid rgba(255,181,71,.3);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:14px}
+.warnbox b{color:var(--warn)}
+.warnbox button{margin-left:auto;min-height:38px;padding:6px 12px;font-size:13px;flex:none}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 14px 10px}
+.chart .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .tip{font-size:13px;color:var(--fg);min-height:20px;text-align:right}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .search{font:inherit;font-size:16px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+/* Bearbeiten-Fenster */
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.edit{background:var(--surface);border:1px solid var(--line);border-radius:20px 20px 0 0;width:100%;max-width:560px;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-height:92vh;overflow:auto;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+.edit .hd{display:flex;align-items:center;gap:10px}
+.edit .hd b{font-size:18px;flex:1}
+.edit .nrb{font-size:12px;font-weight:800;color:var(--accent-ink);background:var(--accent);border-radius:8px;padding:3px 8px}
+.edit .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.edit .field input{text-align:left}
+.edit .field input.num{text-align:right;font-variant-numeric:tabular-nums}
+.edit .res2{display:flex;justify-content:space-between;align-items:baseline;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-weight:700}
+.edit .res2 b{font-size:22px;font-variant-numeric:tabular-nums}
+.edit .acts{display:grid;grid-template-columns:auto 1fr;gap:8px}
+.edit .delb.arm{border-color:var(--danger);color:var(--danger)}
+.buchlink{display:flex;align-items:center;gap:10px;background:rgba(60,255,143,.08);border:1px solid rgba(60,255,143,.35);border-radius:14px;padding:10px 14px;font-size:14px}
+.buchlink button{margin-left:auto;min-height:38px;padding:6px 12px;font-size:13px;flex:none}
+/* Mehrere Teile */
+.queue{display:grid;gap:8px}
+.qitem{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.qitem img{width:40px;height:50px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}
+.qitem b{flex:1;font-size:14px}
+.qitem button{min-height:36px;padding:4px 10px;font-size:13px}
+.teilnav{display:flex;gap:6px;overflow-x:auto}
+.teilnav button{min-height:40px;padding:6px 14px;font-size:14px;flex:none}
+.teilnav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:rgba(60,255,143,.08)}
 </style>
 </head>
 <body>
@@ -175,13 +215,15 @@ body.buch #btnNew{display:none!important}
   </nav>
   <div class="pane" id="paneFotos">
 
+  <div class="queue" id="queueTop" hidden></div>
   <label class="drop" id="drop">
     <svg viewBox="0 0 24 24" fill="none" stroke="#3cff8f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>
-    <b>Fotos vom Teil hinzufügen</b>
+    <b id="dropLbl">Fotos vom Teil hinzufügen</b>
     <span>Ein oder mehrere Fotos. Tipp: Fotografier auch das Etikett, dann erkennt die KI Marke und Größe.</span>
     <input type="file" id="upPhotos" accept="image/*" multiple aria-label="Fotos hinzufügen">
   </label>
   <div class="thumbs" id="thumbs" hidden></div>
+  <button type="button" id="btnNext" hidden>+ Weiteres Teil hinzufügen</button>
 
   <p class="label">1. Hintergrund wählen</p>
   <div class="looks" id="looks" role="group" aria-label="Hintergrund"></div>
@@ -203,6 +245,8 @@ body.buch #btnNew{display:none!important}
 
   <section id="resultsBox" hidden style="display:grid;gap:12px">
     <p class="label">Fertig</p>
+    <div class="teilnav" id="teilNav" hidden></div>
+    <div class="buchlink" id="buchLink" hidden><span>📊</span><span id="buchLinkTxt"></span><button type="button" id="buchLinkBtn">Preise eintragen</button></div>
     <div class="results" id="results"></div>
     <button class="primary" id="saveAll" type="button">Alle in Fotos sichern</button>
   </section>
@@ -245,11 +289,20 @@ body.buch #btnNew{display:none!important}
   </details>
   </div>
   <div class="pane" id="paneBuch" hidden>
-    <div class="bigsum"><div><div class="label" style="margin:0 0 2px">Gewinn gesamt</div><div class="sub" id="bSub">Noch nichts verkauft</div></div><b id="bTotal">0,00 €</b></div>
+    <div class="bigsum"><div><div class="label" style="margin:0 0 2px">Gewinn gesamt</div><div class="sub" id="bSub">Noch nichts eingetragen</div></div><b id="bTotal">0,00 €</b></div>
     <button type="button" class="primary" id="bAdd">+ Artikel hinzufügen</button>
-    <input class="search" id="bSearch" type="search" placeholder="🔍 Artikel suchen…" hidden>
-    <p class="note">Tippe einfach in die Felder. <b>Gewinn = Verkauf − Einkauf − Push-Gebühren</b>, wird automatisch berechnet und gespeichert. Ohne Verkaufspreis gilt der Artikel als „noch offen“.</p>
-    <div class="ledger" id="ledger"></div>
+    <div class="chips" id="bFilter" role="group" aria-label="Filter">
+      <button type="button" data-f="all" aria-pressed="true">Alle<span class="n" id="nAll"></span></button>
+      <button type="button" data-f="open" aria-pressed="false">Offen<span class="n" id="nOpen"></span></button>
+      <button type="button" data-f="sold" aria-pressed="false">Verkauft<span class="n" id="nSold"></span></button>
+    </div>
+    <input class="search" id="bSearch" type="search" placeholder="🔍 Artikel oder Nummer suchen…" hidden>
+    <div class="sheet" id="sheet"></div>
+    <p class="note" style="margin-top:-8px">Tippe auf eine Zeile zum Bearbeiten. <b>Gewinn = Verkauf − Einkauf − Push</b>. Ohne Verkaufspreis ist der Artikel „offen“ und zählt noch nicht zum Gewinn.</p>
+    <div class="chart" id="chart" hidden>
+      <div class="top"><div class="label" style="margin:0">Gewinn pro Monat</div><div class="tip" id="chartTip"></div></div>
+      <svg id="chartSvg" viewBox="0 0 340 170" role="img" aria-label="Gewinn pro Monat"></svg>
+    </div>
     <div class="stats">
       <div class="stat"><span>Verkauft</span><b id="sSold">0</b></div>
       <div class="stat"><span>Noch offen</span><b id="sOpen">0</b></div>
@@ -271,7 +324,7 @@ const MODEL = new URLSearchParams(location.search).get('m') === '1' ? { dir: 'mo
 const MODEL_CHUNKS = MODEL.chunks, MODEL_SIZE = MODEL.size, RES = 1024;
 const OUT_W = 2160, OUT_H = 2700; // 4K bei 4:5
 const $ = id => document.getElementById(id);
-const st = { photos: [], seq: 0, person: null, pick: null, gender: 'm', look: null, results: [], cat: 'upper' };
+const st = { queue: [], teile: [], shown: -1, cur: { photos: [] }, photos: [], seq: 0, person: null, pick: null, gender: 'm', look: null, results: [], cat: 'upper' };
 const KEYS = { gemini: 'rs-gemini-key' };
 const getKey = k => { try { return localStorage.getItem(KEYS[k]) || ''; } catch { return ''; } };
 const setKey = (k, v) => { try { v ? localStorage.setItem(KEYS[k], v) : localStorage.removeItem(KEYS[k]); } catch {} };
@@ -714,16 +767,25 @@ function setProgress(text, frac) { $('busy').hidden = !text; if (text) { $('busy
 function busy(text, frac) { if (text && go.running) { $('busy').hidden = false; $('busyText').textContent = (go.prefix || '') + text; if (frac != null) $('meterBar').style.width = Math.round(frac * 100) + '%'; } }
 function notice(msg) { $('notice').hidden = !msg; $('notice').textContent = msg || ''; }
 async function go() {
+  if (!st.photos.length && !st.queue.length) return;
   go.running = true; makeText.retried = false;
-  if (!st.photos.length) return;
   $('go').disabled = true; notice('');
   st.results.forEach(r => URL.revokeObjectURL(r.url)); st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true;
   let noImgUntil = 0; try { noImgUntil = +localStorage.getItem('rs-noimg') || 0; } catch {}
   const useKey = !!getKey('gemini') && Date.now() > noImgUntil; gemImgState = useKey ? null : false; $('tryBox').hidden = true; let tryDone = false;
-  const notes = new Set(), n = st.photos.length, steps = n * (st.person ? 2 : 1); let step = 0;
+  st.cur.photos = st.photos; st.cur.infos = $('infos').value;
+  const teile = [...st.queue, ...(st.photos.length ? [st.cur] : [])], T = teile.length;
+  const notes = new Set(), n = teile.reduce((a, t) => a + t.photos.length, 0), steps = n * (st.person ? 2 : 1); let step = 0;
+  st.teile = []; st.shown = -1; $('teilNav').hidden = true;
   try {
-    for (const [i, p] of st.photos.entries()) {
-      go.prefix = n > 1 ? `Foto ${i + 1}/${n}: ` : '';
+   for (const [ti, t] of teile.entries()) {
+    // Teil bekommt eine feste Artikelnummer in der Buchhaltung (bleibt beim erneuten Erstellen gleich)
+    if (!t.buch || !window.RSBuch?.exists(t.buch.id)) t.buch = window.RSBuch ? window.RSBuch.add(t.infos ? t.infos.split(',')[0].trim().slice(0, 60) : 'Neues Teil') : null;
+    st.nrTxt = t.buch?.nrTxt || ''; st.textPhotos = t.photos; $('infos').value = t.infos || '';
+    st.results = []; $('results').innerHTML = ''; $('textBox').hidden = true;
+    const tn = t.photos.length;
+    for (const [i, p] of t.photos.entries()) {
+      go.prefix = (T > 1 ? `Teil ${ti + 1}/${T}` : '') + (tn > 1 ? `${T > 1 ? ', ' : ''}Foto ${i + 1}/${tn}` : '') + (T > 1 || tn > 1 ? ': ' : '');
       const garment = await toBlob(scaledCanvas(p.img, 1536), 'image/jpeg', .92);
       // 1) Produktfoto auf realistischem Hintergrund
       let img = null, label = LOOKS.find(l => l.id === st.look).name;
@@ -755,12 +817,32 @@ async function go() {
         step++;
       }
     }
-    go.prefix = '';
-    setProgress('Schreibe Anzeigentext…', .97);
-    notice([...notes].join(' '));
+    go.prefix = T > 1 ? `Teil ${ti + 1}/${T}: ` : '';
+    setProgress(go.prefix + 'Schreibe Anzeigentext…', Math.min(.98, step / steps));
     await makeText();
+    t.results = st.results; t.nodes = [...$('results').children]; t.text = snapText(); st.teile.push(t); st.shown = st.teile.length - 1;
+    if (t.buch) window.RSBuch.rename(t.buch.id, cleanTitle(t.text.title));
+   }
+    go.prefix = '';
+    notice([...notes].join(' '));
+    showTeil(0);
   } catch (e) { console.error(e); toast('Etwas ist schiefgelaufen: ' + (e.message || e), true); }
-  finally { go.running = false; setProgress(null); go.prefix = ''; $('go').disabled = false; $('btnNew').hidden = !st.photos.length; }
+  finally { go.running = false; setProgress(null); go.prefix = ''; $('go').disabled = false; $('btnNew').hidden = !st.photos.length && !st.queue.length; $('infos').value = st.cur.infos || ''; }
+}
+const cleanTitle = t => (t || '').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\s+/g, ' ').trim();
+function snapText() {
+  return { title: $('oTitle').value, desc: $('oDesc').value, tags: $('oTags').value, info: $('oInfo').textContent, sc: $('oStatus').className, st: $('oStatus').textContent, key: $('keyInline').hidden, shown: !$('textBox').hidden };
+}
+function showTeil(k) {
+  if (st.shown >= 0 && st.teile[st.shown] && st.teile[st.shown].text) st.teile[st.shown].text = snapText();
+  const t = st.teile[k]; if (!t) return; st.shown = k;
+  st.results = t.results; $('results').replaceChildren(...t.nodes); $('resultsBox').hidden = !t.nodes.length;
+  const x = t.text; $('oTitle').value = x.title; $('oDesc').value = x.desc; $('oTags').value = x.tags; $('oInfo').textContent = x.info; $('oStatus').className = x.sc; $('oStatus').textContent = x.st; $('keyInline').hidden = x.key; $('textBox').hidden = !x.shown;
+  st.textPhotos = t.photos; st.nrTxt = t.buch?.nrTxt || '';
+  const nav = $('teilNav'); nav.hidden = st.teile.length < 2; nav.innerHTML = '';
+  st.teile.forEach((tt, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = (tt.buch ? 'Nr. ' + tt.buch.nrTxt : 'Teil ' + (i + 1)); b.setAttribute('aria-pressed', String(i === k)); b.onclick = () => showTeil(i); nav.appendChild(b); });
+  $('buchLink').hidden = !t.buch;
+  if (t.buch) $('buchLinkTxt').innerHTML = `In der Buchhaltung gespeichert als <b>Nr. ${t.buch.nrTxt}</b>`;
 }
 function handleGemErr(e, notes) {
   console.warn('Gemini', e);
@@ -771,7 +853,7 @@ function handleGemErr(e, notes) {
   else notes.add('Gemini konnte ein Bild nicht erstellen, dafür wurde der kostenlose Weg genommen.');
 }
 async function addResult(c, name, label) {
-  const blob = await toBlob(c, 'image/jpeg', .93), item = { blob, name: 'vinted_' + String(st.results.length + 1).padStart(2, '0') + '_' + name.replace(/[^\w-]+/g, '_').slice(0, 40) + '.jpg', url: URL.createObjectURL(blob), label };
+  const blob = await toBlob(c, 'image/jpeg', .93), item = { blob, name: (st.nrTxt ? 'Nr' + st.nrTxt + '_' : 'vinted_') + String(st.results.length + 1).padStart(2, '0') + '_' + name.replace(/[^\w-]+/g, '_').slice(0, 40) + '.jpg', url: URL.createObjectURL(blob), label };
   st.results.push(item);
   const f = document.createElement('figure'); f.className = 'res';
   const im = document.createElement('img'); im.src = item.url; im.alt = label;
@@ -825,7 +907,7 @@ async function makeText() {
   if (getKey('gemini')) {
     try {
       // Fotos in hoher Auflösung, damit Etiketten (Marke, Größe, Material) lesbar sind
-      const images = await Promise.all(st.photos.slice(0, 5).map(p => toBlob(scaledCanvas(p.img, 1400), 'image/jpeg', .86)));
+      const images = await Promise.all((st.textPhotos || st.photos).slice(0, 5).map(p => toBlob(scaledCanvas(p.img, 1400), 'image/jpeg', .86)));
       // 1) KI 1 analysiert: nur Fakten, jeweils mit Beleg
       setProgress('KI erkennt Marke, Größe und Zustand…', .9);
       const facts = facts0 = await geminiJSON(`Du bist Experte für Second-Hand-Mode. Analysiere ALLE Fotos genau, auch Etiketten (Kragen, Innennaht, Pflegeetikett), Logos, Knöpfe, Reißverschlüsse.
@@ -914,8 +996,18 @@ function renderThumbs() {
     x.onclick = () => { st.photos.splice(st.photos.indexOf(p), 1); renderThumbs(); };
     d.append(im, x); el.appendChild(d);
   }
+  $('btnNext').hidden = !st.photos.length;
+  const q = $('queueTop'); q.innerHTML = ''; q.hidden = !st.queue.length;
+  st.queue.forEach((t, i) => {
+    const d = document.createElement('div'); d.className = 'qitem';
+    const im = document.createElement('img'); im.src = t.photos[0].img.src; im.alt = '';
+    const b = document.createElement('b'); b.textContent = `Teil ${i + 1} · ${t.photos.length} ${t.photos.length === 1 ? 'Foto' : 'Fotos'}` + (t.infos ? ' · ' + t.infos.slice(0, 24) : '');
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Entfernen'; x.onclick = () => { st.queue.splice(i, 1); renderThumbs(); };
+    d.append(im, b, x); q.appendChild(d);
+  });
+  $('dropLbl').textContent = st.queue.length ? `Fotos vom ${st.queue.length + 1}. Teil hinzufügen` : 'Fotos vom Teil hinzufügen';
   updGo();
-  $('btnNew').hidden = !st.photos.length;
+  $('btnNew').hidden = !st.photos.length && !st.queue.length;
 }
 async function addFiles(files) {
   for (const f of [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))) {
@@ -925,9 +1017,9 @@ async function addFiles(files) {
   renderThumbs();
 }
 function updGo() {
-  const n = st.photos.length, ready = n && st.look && st.pick;
+  const n = st.photos.length + st.queue.reduce((a, t) => a + t.photos.length, 0), T = st.queue.length + (st.photos.length ? 1 : 0), ready = n && st.look && st.pick;
   $('go').disabled = !ready;
-  $('goLbl').textContent = !n ? '4K-Fotos erstellen' : !st.look ? 'Erst Hintergrund wählen' : !st.pick ? 'Erst Tragebild wählen' : `${n} ${n === 1 ? 'Foto' : 'Fotos'} in 4K erstellen`;
+  $('goLbl').textContent = !n ? '4K-Fotos erstellen' : !st.look ? 'Erst Hintergrund wählen' : !st.pick ? 'Erst Tragebild wählen' : T > 1 ? `${T} Teile in 4K erstellen` : `${n} ${n === 1 ? 'Foto' : 'Fotos'} in 4K erstellen`;
 }
 function showPerson() {
   const el = $('people'); el.innerHTML = '';
@@ -971,10 +1063,17 @@ function init() {
   document.querySelectorAll('.gseg button').forEach(b => b.onclick = () => { st.gender = b.dataset.g; showPerson(); });
   showPerson();
   $('go').onclick = go; $('saveAll').onclick = saveAll;
+  $('buchLinkBtn').onclick = () => { const t = st.teile[st.shown]; if (t?.buch) window.RSBuch.open(t.buch.id); };
+  $('btnNext').onclick = () => {
+    if (!st.photos.length) return;
+    st.cur.photos = st.photos; st.cur.infos = $('infos').value; st.queue.push(st.cur);
+    st.cur = { photos: [] }; st.photos = []; $('infos').value = ''; renderThumbs(); toast(`Teil ${st.queue.length} gemerkt. Jetzt Fotos vom nächsten Teil.`);
+    $('drop').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
   let armed = 0;
   $('btnNew').onclick = () => {
     if (Date.now() - armed > 3000) { armed = Date.now(); $('btnNew').textContent = 'Sicher?'; setTimeout(() => $('btnNew').textContent = 'Neu', 3000); return; }
-    st.photos = []; st.results.forEach(r => URL.revokeObjectURL(r.url)); st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true; $('textBox').hidden = true; $('infos').value = ''; notice(''); armed = 0; $('btnNew').textContent = 'Neu'; renderThumbs(); scrollTo({ top: 0, behavior: 'smooth' });
+    st.photos = []; st.queue = []; st.cur = { photos: [] }; (st.teile.length ? st.teile.flatMap(t => t.results) : st.results).forEach(r => URL.revokeObjectURL(r.url)); st.teile = []; st.shown = -1; st.textPhotos = null; st.nrTxt = ''; $('teilNav').hidden = true; $('buchLink').hidden = true; st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true; $('textBox').hidden = true; $('infos').value = ''; notice(''); armed = 0; $('btnNew').textContent = 'Neu'; renderThumbs(); scrollTo({ top: 0, behavior: 'smooth' });
   };
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { const t = $('oTitle').value, d = $('oDesc').value, h = $('oTags').value; copy({ t, d, h, all: `${t}\n\n${d}\n\n${h}` }[b.dataset.copy], b); });
   $('btnTxt').onclick = () => { const t = $('oTitle').value, blob = new Blob([`${t}\n\n${$('oDesc').value}\n\n${$('oTags').value}\n`], { type: 'text/plain' }); saveOne({ blob, name: 'vinted_' + (tagify(t).slice(0, 30) || 'anzeige') + '.txt', url: URL.createObjectURL(blob) }); };
@@ -988,7 +1087,7 @@ function init() {
     try { await geminiJSON('Antworte nur mit {"ok":true}'); $('keyInfo').textContent = 'Gemini verbunden ✓'; toast('Gemini funktioniert.'); }
     catch (e) { $('keyInfo').textContent = 'Gemini-Fehler'; toast(e?.code === 'badkey' ? 'Google lehnt den Key ab. Bitte neu kopieren.' : 'Gemini: ' + (e?.message || e?.code || 'Fehler'), true); }
   };
-  $('btnRetext').onclick = async () => { const b = $('btnRetext'); b.disabled = true; go.running = true; try { await makeText(); } finally { go.running = false; setProgress(null); b.disabled = false; } };
+  $('btnRetext').onclick = async () => { const b = $('btnRetext'); b.disabled = true; go.running = true; const t = st.teile[st.shown]; if (t) $('infos').value = t.infos || $('infos').value; try { await makeText(); if (t) { t.text = snapText(); if (t.buch) window.RSBuch.rename(t.buch.id, cleanTitle(t.text.title)); } } finally { go.running = false; setProgress(null); b.disabled = false; } };
   $('kGemini2').addEventListener('change', async () => { $('kGemini').value = $('kGemini2').value; await saveKey(); if (getKey('gemini')) $('btnRetext').click(); });
   $('btnKeys').onclick = saveKey; $('kGemini').addEventListener('change', () => { if ($('kGemini').value.replace(/\s+/g, '') !== getKey('gemini')) saveKey(); });
   const showCat = () => $('cats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.cat === st.cat));
@@ -1018,15 +1117,26 @@ $('tabBtnBuch').onclick = () => showTab('buch');
 
 let items = [];
 try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(items)) items = []; } catch { items = []; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { toast('Speichern nicht möglich (Speicher voll?)'); } };
-const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// Artikelnummern: fortlaufend, werden nie neu vergeben (auch nicht nach dem Löschen)
+let lastNr = 0; try { lastNr = +localStorage.getItem(KEY + '-nr') || 0; } catch {}
+for (const it of items) { if (!it.id) it.id = newId(); if (!it.d) it.d = today(); }
+for (const it of [...items].reverse()) if (!it.nr) it.nr = ++lastNr; // alte Einträge ohne Nummer nachnummerieren (ältester zuerst)
+lastNr = Math.max(lastNr, ...items.map(it => it.nr || 0), 0);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(KEY + '-nr', String(lastNr)); } catch { toast('Speichern nicht möglich (Speicher voll?)'); } };
+save();
+const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }), num = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmt = v => eur.format(v || 0);
+const cellNum = v => v == null ? '' : num.format(v);
 const plain = v => v == null ? '' : v.toFixed(2).replace('.', ',');
+const nrTxt = n => String(n || 0).padStart(2, '0');
 // "12,50", "12.5", "12,50 €", "1.200,00" → Zahl; leer → null
 function parse(t) {
   t = String(t ?? '').replace(/[€\s]/g, '').replace(/^\+/, '');
   if (!t) return null;
   if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
   else t = t.replace(',', '.');
   const v = Number(t); return Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
 }
@@ -1034,80 +1144,145 @@ const sold = it => it.vk != null;
 const gain = it => (it.vk || 0) - (it.ek || 0) - (it.push || 0);
 function toast(m) { const t = $('toast'); t.textContent = m; t.className = 'toast'; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const byId = id => items.find(it => it.id === id);
 
-function gainCell(el, it) {
-  if (!sold(it)) { el.className = 'gain open'; el.textContent = 'offen'; return; }
-  const g = gain(it); el.className = 'gain ' + (g < 0 ? 'neg' : 'pos'); el.textContent = fmt(g);
+let filter = 'all', hl = null;
+function visible() {
+  const q = $('bSearch').value.trim().toLowerCase().replace(/^#/, '');
+  return items.filter(it => (filter === 'all' || (filter === 'open' && !sold(it)) || (filter === 'sold' && sold(it)))
+    && (!q || (it.name || '').toLowerCase().includes(q) || nrTxt(it.nr) === q.padStart(2, '0')));
 }
 function render() {
-  const q = $('bSearch').value.trim().toLowerCase();
-  $('bSearch').hidden = items.length < 8;
-  const list = items.filter(it => !q || (it.name || '').toLowerCase().includes(q));
-  let h = `<div class="lrow lhead"><span>Einkauf</span><span>Verkauf</span><span>Push</span><span>Gewinn</span></div>`;
-  if (!items.length) h += `<div class="empty">Noch keine Artikel.<br>Tippe auf „+ Artikel hinzufügen“.</div>`;
-  else if (!list.length) h += `<div class="empty">Nichts gefunden.</div>`;
-  for (const it of list) h += `<div class="lrow" data-id="${it.id}">
-    <div class="lname"><input class="name" data-f="name" value="${esc(it.name || '')}" placeholder="Artikel, z. B. Nike Hoodie grau" enterkeyhint="next" aria-label="Artikel"><button type="button" class="del" aria-label="Löschen">✕</button></div>
-    <input class="num" data-f="ek" inputmode="decimal" value="${plain(it.ek)}" placeholder="0,00" aria-label="Einkauf in Euro">
-    <input class="num" data-f="vk" inputmode="decimal" value="${plain(it.vk)}" placeholder="–" aria-label="Verkauf in Euro">
-    <input class="num" data-f="push" inputmode="decimal" value="${plain(it.push)}" placeholder="0,00" aria-label="Push-Gebühren in Euro">
-    <div class="gain"></div></div>`;
-  h += `<div class="lrow ltotal"><div class="lname">Summe${q ? ' (gefiltert)' : ''}</div><span id="tEk"></span><span id="tVk"></span><span id="tPush"></span><span id="tGain"></span></div>`;
-  $('ledger').innerHTML = h;
-  for (const row of $('ledger').querySelectorAll('.lrow[data-id]')) gainCell(row.querySelector('.gain'), byId(row.dataset.id));
-  totals();
+  $('bSearch').hidden = items.length < 8 && !$('bSearch').value;
+  const list = visible(), sum = f => list.reduce((s, it) => s + (it[f] || 0), 0), g = list.filter(sold).reduce((s, it) => s + gain(it), 0);
+  let h = `<table><colgroup><col class="c-nr"><col><col class="c-m"><col class="c-m"><col class="c-p"><col class="c-g"></colgroup>
+    <thead><tr><th>Nr</th><th>Artikel</th><th>Einkauf</th><th>Verkauf</th><th>Push</th><th>Gewinn</th></tr></thead><tbody>`;
+  for (const it of list) {
+    const gv = gain(it);
+    h += `<tr data-id="${it.id}" class="${hl === it.id ? 'hl' : ''}"><td class="nr">${nrTxt(it.nr)}</td>
+      <td class="art"><span>${esc(it.name || 'Ohne Namen')}</span></td>
+      <td class="${it.ek == null ? 'dim' : ''}">${it.ek == null ? '–' : cellNum(it.ek)}</td><td class="${it.vk == null ? 'dim' : ''}">${it.vk == null ? '–' : cellNum(it.vk)}</td>
+      <td class="${it.push == null ? 'dim' : ''}">${it.push == null ? '–' : cellNum(it.push)}</td>
+      ${sold(it) ? `<td class="g ${gv < 0 ? 'neg' : 'pos'}">${cellNum(gv)}</td>` : '<td class="open">offen</td>'}</tr>`;
+  }
+  h += '</tbody>';
+  if (list.length) h += `<tfoot><tr><td colspan="2">Summe${list.length < items.length ? ' (Filter)' : ''}</td><td>${cellNum(sum('ek'))}</td><td>${cellNum(sum('vk'))}</td><td>${cellNum(sum('push'))}</td><td class="${g < 0 ? 'neg' : 'pos'}">${cellNum(g)}</td></tr></tfoot>`;
+  h += '</table>';
+  if (!items.length) h += `<div class="empty">Noch keine Artikel.<br>Tippe auf „+ Artikel hinzufügen“ oder erstelle Fotos, dann landet das Teil automatisch hier.</div>`;
+  else if (!list.length) h += `<div class="empty">Keine Artikel in dieser Ansicht.</div>`;
+  $('sheet').innerHTML = h;
+  summary(); chart();
 }
-const byId = id => items.find(it => it.id === id);
-function totals() {
-  const q = $('bSearch').value.trim().toLowerCase(), list = items.filter(it => !q || (it.name || '').toLowerCase().includes(q));
-  const sum = (a, f) => a.reduce((s, it) => s + (it[f] || 0), 0);
-  const soldL = list.filter(sold), g = soldL.reduce((s, it) => s + gain(it), 0);
-  if ($('tEk')) { $('tEk').textContent = fmt(sum(list, 'ek')); $('tVk').textContent = fmt(sum(list, 'vk')); $('tPush').textContent = fmt(sum(list, 'push')); $('tGain').textContent = fmt(g); $('tGain').className = g < 0 ? 'neg' : 'pos'; }
+function summary() {
   const all = items.filter(sold), G = all.reduce((s, it) => s + gain(it), 0), open = items.filter(it => !sold(it));
   $('bTotal').textContent = fmt(G); $('bTotal').className = G < 0 ? 'neg' : all.length ? 'pos' : '';
   const bound = open.reduce((s, it) => s + (it.ek || 0) + (it.push || 0), 0);
   $('bSub').textContent = all.length ? `aus ${all.length} verkauften Artikel${all.length === 1 ? '' : 'n'}` + (open.length ? ` · ${fmt(bound)} stecken in ${open.length} offenen` : '') : (open.length ? `${open.length} Artikel noch offen · ${fmt(bound)} investiert` : 'Noch nichts eingetragen');
-  $('sSold').textContent = all.length; $('sOpen').textContent = open.length;
-  $('sAvg').textContent = all.length ? fmt(G / all.length) : '–';
+  $('sSold').textContent = all.length; $('sOpen').textContent = open.length; $('sAvg').textContent = all.length ? fmt(G / all.length) : '–';
+  $('nAll').textContent = ' ' + items.length; $('nOpen').textContent = ' ' + open.length; $('nSold').textContent = ' ' + all.length;
+  for (const b of $('bFilter').children) b.setAttribute('aria-pressed', String(b.dataset.f === filter));
 }
-$('ledger').addEventListener('input', e => {
-  const inp = e.target, row = inp.closest('.lrow[data-id]'); if (!row) return;
-  const it = byId(row.dataset.id), f = inp.dataset.f; if (!it) return;
-  if (f === 'name') it.name = inp.value; else it[f] = parse(inp.value);
-  if (f === 'vk' && it.vk != null && !it.soldAt) it.soldAt = new Date().toISOString().slice(0, 10);
-  if (f === 'vk' && it.vk == null) delete it.soldAt;
-  gainCell(row.querySelector('.gain'), it); totals(); save();
-});
-$('ledger').addEventListener('change', e => { const inp = e.target; if (!inp.classList.contains('num')) return; const it = byId(inp.closest('.lrow').dataset.id); if (it) inp.value = plain(it[inp.dataset.f]); });
-$('ledger').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); const all = [...e.target.closest('.lrow').querySelectorAll('input')], i = all.indexOf(e.target); (all[i + 1] || e.target).focus(); if (!all[i + 1]) e.target.blur(); } });
-$('ledger').addEventListener('click', e => {
-  const b = e.target.closest('.del'); if (!b) return;
-  const row = b.closest('.lrow'), id = row.dataset.id;
-  if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Löschen?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('arm'); b.textContent = '✕'; } }, 3000); return; }
-  items = items.filter(it => it.id !== id); save(); render(); toast('Artikel gelöscht');
-});
-$('bAdd').onclick = () => {
-  const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '', ek: null, vk: null, push: null, d: new Date().toISOString().slice(0, 10) };
-  items.unshift(it); $('bSearch').value = ''; save(); render();
-  const inp = $('ledger').querySelector(`.lrow[data-id="${it.id}"] input.name`); if (inp) { inp.focus(); inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-};
+// Balkendiagramm: Gewinn der letzten 6 Monate (nach Verkaufsdatum)
+function chart() {
+  const soldL = items.filter(sold); $('chart').hidden = !soldL.length; if (!soldL.length) return;
+  const now = new Date(), months = [];
+  for (let k = 5; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), lbl: d.toLocaleDateString('de-DE', { month: 'short' }).replace('.', ''), long: d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), v: 0, n: 0 }); }
+  for (const it of soldL) { const m = months.find(m => m.key === (it.soldAt || it.d || '').slice(0, 7)); if (m) { m.v += gain(it); m.n++; } }
+  const W = 340, H = 170, top = 18, bot = 26, left = 4, max = Math.max(1, ...months.map(m => m.v)), min = Math.min(0, ...months.map(m => m.v)), span = max - min || 1;
+  const y = v => top + (max - v) / span * (H - top - bot), bw = (W - left * 2) / months.length, base = y(0);
+  let s = `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#2a312d" stroke-width="1"/>`;
+  months.forEach((m, i) => {
+    const x = left + i * bw + bw * .2, w = bw * .6, y1 = y(Math.max(0, m.v)), y2 = y(Math.min(0, m.v)), hgt = Math.max(m.v ? 2 : 0, y2 - y1), last = i === months.length - 1;
+    const col = m.v < 0 ? '#ff6b5e' : '#3cff8f', r = Math.min(4, w / 2, hgt);
+    if (hgt) s += m.v >= 0 ? `<path d="M${x},${base} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + w - r} Q${x + w},${y1} ${x + w},${y1 + r} V${base} Z" fill="${col}" opacity="${last ? 1 : .75}"/>`
+      : `<path d="M${x},${base} V${y2 - r} Q${x},${y2} ${x + r},${y2} H${x + w - r} Q${x + w},${y2} ${x + w},${y2 - r} V${base} Z" fill="${col}" opacity="${last ? 1 : .75}"/>`;
+    s += `<text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#98a29b" font-family="Figtree,sans-serif" font-weight="${last ? 800 : 600}">${m.lbl}</text>`;
+    if (last && m.v) s += `<text x="${x + w / 2}" y="${(m.v >= 0 ? y1 : y2 + 14) - 5}" text-anchor="middle" font-size="11" fill="#edf0ea" font-family="Figtree,sans-serif" font-weight="800">${eur.format(m.v)}</text>`;
+    s += `<rect x="${left + i * bw}" y="0" width="${bw}" height="${H}" fill="transparent" data-i="${i}" style="cursor:pointer"/>`;
+  });
+  $('chartSvg').innerHTML = s; chart.months = months;
+  const cur = months[months.length - 1]; $('chartTip').textContent = `${cur.long}: ${fmt(cur.v)}`;
+}
+$('chartSvg').addEventListener('pointerdown', e => { const i = e.target.dataset?.i; if (i == null) return; const m = chart.months[i]; $('chartTip').textContent = `${m.long}: ${fmt(m.v)} · ${m.n} verkauft`; });
+
+/* Bearbeiten-Fenster */
+let ovl = null;
+function openEdit(id, isNew) {
+  const it = byId(id); if (!it) return; closeEdit(true);
+  ovl = document.createElement('div'); ovl.className = 'ovl';
+  ovl.innerHTML = `<div class="edit" role="dialog" aria-modal="true" aria-label="Artikel bearbeiten">
+    <div class="hd"><span class="nrb">Nr. ${nrTxt(it.nr)}</span><b>${isNew ? 'Neuer Artikel' : 'Artikel bearbeiten'}</b></div>
+    <label class="field">Artikel<input data-f="name" value="${esc(it.name || '')}" placeholder="z. B. Nike Hoodie grau" enterkeyhint="next" autocomplete="off"></label>
+    <div class="g3">
+      <label class="field">Einkauf €<input class="num" data-f="ek" inputmode="decimal" value="${plain(it.ek)}" placeholder="0,00" enterkeyhint="next"></label>
+      <label class="field">Verkauf €<input class="num" data-f="vk" inputmode="decimal" value="${plain(it.vk)}" placeholder="noch offen" enterkeyhint="next"></label>
+      <label class="field">Push €<input class="num" data-f="push" inputmode="decimal" value="${plain(it.push)}" placeholder="0,00" enterkeyhint="done"></label>
+    </div>
+    <div class="g3" style="grid-template-columns:1fr 1fr">
+      <label class="field">Eingestellt am<input type="date" data-f="d" value="${it.d || ''}"></label>
+      <label class="field">Verkauft am<input type="date" data-f="soldAt" value="${it.soldAt || ''}"></label>
+    </div>
+    <div class="res2"><span>Gewinn</span><b id="eGain"></b></div>
+    <div class="acts"><button type="button" class="delb">Löschen</button><button type="button" class="primary" style="min-height:50px;font-size:16px" data-close>Fertig</button></div>
+  </div>`;
+  document.body.appendChild(ovl); document.body.style.overflow = 'hidden';
+  const upd = () => { const g = $('eGain'); if (!sold(it)) { g.textContent = 'offen'; g.className = ''; } else { g.textContent = fmt(gain(it)); g.className = gain(it) < 0 ? 'neg' : 'pos'; } };
+  upd(); ovl.edit = it;
+  ovl.addEventListener('input', e => {
+    const f = e.target.dataset.f; if (!f) return;
+    if (f === 'name') { it.name = e.target.value; it.auto = false; }
+    else if (f === 'd' || f === 'soldAt') { it[f] = e.target.value || (f === 'd' ? today() : undefined); if (!it.soldAt) delete it.soldAt; }
+    else { it[f] = parse(e.target.value);
+      if (f === 'vk') { const sa = ovl.querySelector('[data-f=soldAt]'); if (it.vk != null && !it.soldAt) { it.soldAt = today(); sa.value = it.soldAt; } if (it.vk == null) { delete it.soldAt; sa.value = ''; } } }
+    upd(); save();
+  });
+  ovl.addEventListener('change', e => { const f = e.target.dataset.f; if (['ek', 'vk', 'push'].includes(f)) e.target.value = plain(it[f]); });
+  ovl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); const all = [...ovl.querySelectorAll('input')], i = all.indexOf(e.target); if (all[i + 1] && all[i + 1].type !== 'date') all[i + 1].focus(); else e.target.blur(); } if (e.key === 'Escape') closeEdit(); });
+  ovl.addEventListener('click', e => {
+    if (e.target === ovl || e.target.closest('[data-close]')) return closeEdit();
+    const b = e.target.closest('.delb'); if (!b) return;
+    if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('arm'); b.textContent = 'Löschen'; } }, 3000); return; }
+    items = items.filter(x => x.id !== it.id); save(); closeEdit(true); render(); toast(`Nr. ${nrTxt(it.nr)} gelöscht`);
+  });
+  if (isNew) setTimeout(() => ovl?.querySelector('[data-f=name]').focus(), 60);
+}
+function closeEdit(silent) {
+  if (!ovl) return; const it = ovl.edit; ovl.remove(); ovl = null; document.body.style.overflow = '';
+  if (!silent) { hl = it?.id; render(); setTimeout(() => { hl = null; document.querySelector('.sheet tr.hl')?.classList.remove('hl'); }, 1600); }
+}
+$('sheet').addEventListener('click', e => { const tr = e.target.closest('tbody tr[data-id]'); if (tr) openEdit(tr.dataset.id); });
+function addItem(name, auto) {
+  const it = { id: newId(), nr: ++lastNr, name: name || '', ek: null, vk: null, push: null, d: today(), auto: !!auto };
+  items.unshift(it); save(); return it;
+}
+$('bAdd').onclick = () => { const it = addItem(''); filter = 'all'; $('bSearch').value = ''; render(); openEdit(it.id, true); };
 $('bSearch').addEventListener('input', render);
+$('bFilter').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (!b) return; filter = b.dataset.f; render(); });
+
+// Schnittstelle für den Fotos-Bereich: Teil automatisch eintragen
+window.RSBuch = {
+  add(name) { const it = addItem(name || 'Neues Teil', true); if (!$('paneBuch').hidden) render(); return { id: it.id, nr: it.nr, nrTxt: nrTxt(it.nr) }; },
+  rename(id, name) { const it = byId(id); if (it && it.auto !== false && name) { it.name = name; save(); if (!$('paneBuch').hidden) render(); } },
+  exists: id => !!byId(id),
+  open(id) { showTab('buch'); filter = 'all'; $('bSearch').value = ''; render(); scrollTo({ top: 0 }); if (byId(id)) openEdit(id); }
+};
 
 // Excel-Export (CSV mit Semikolon und Komma, öffnet direkt richtig in Excel und Numbers)
 const cell = v => /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 $('bExport').onclick = async () => {
   if (!items.length) return toast('Noch keine Artikel zum Sichern');
-  const rows = [['Artikel', 'Einkauf', 'Verkauf', 'Push-Gebühren', 'Gewinn', 'Eingetragen', 'Verkauft am']];
-  for (const it of [...items].reverse()) rows.push([it.name || '', plain(it.ek), plain(it.vk), plain(it.push), sold(it) ? plain(gain(it)) : 'offen', it.d || '', it.soldAt || '']);
+  const rows = [['Nr', 'Artikel', 'Einkauf', 'Verkauf', 'Push-Gebühren', 'Gewinn', 'Eingestellt am', 'Verkauft am']];
+  for (const it of [...items].sort((a, b) => a.nr - b.nr)) rows.push([nrTxt(it.nr), it.name || '', plain(it.ek), plain(it.vk), plain(it.push), sold(it) ? plain(gain(it)) : 'offen', it.d || '', it.soldAt || '']);
   const s = items.filter(sold);
-  rows.push(['Summe', plain(items.reduce((a, it) => a + (it.ek || 0), 0)), plain(items.reduce((a, it) => a + (it.vk || 0), 0)), plain(items.reduce((a, it) => a + (it.push || 0), 0)), plain(s.reduce((a, it) => a + gain(it), 0)), '', '']);
+  rows.push(['', 'Summe', plain(items.reduce((a, it) => a + (it.ek || 0), 0)), plain(items.reduce((a, it) => a + (it.vk || 0), 0)), plain(items.reduce((a, it) => a + (it.push || 0), 0)), plain(s.reduce((a, it) => a + gain(it), 0)), '', '']);
   const csv = '﻿' + rows.map(r => r.map(v => cell(String(v))).join(';')).join('\r\n');
-  const name = `Buchhaltung_${new Date().toISOString().slice(0, 10)}.csv`, file = new File([csv], name, { type: 'text/csv' });
+  const name = `Buchhaltung_${today()}.csv`, file = new File([csv], name, { type: 'text/csv' });
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Buchhaltung' }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 function parseCSV(t) {
-  const out = []; let row = [], v = '', q = false, sep = (t.split('\n')[0].match(/;/g) || []).length >= (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const first = t.split('\n')[0], sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  const out = []; let row = [], v = '', q = false;
   for (let i = 0; i < t.length; i++) { const c = t[i];
     if (q) { if (c === '"') { if (t[i + 1] === '"') { v += '"'; i++; } else q = false; } else v += c; }
     else if (c === '"') q = true; else if (c === sep) { row.push(v); v = ''; } else if (c === '\n') { row.push(v.replace(/\r$/, '')); out.push(row); row = []; v = ''; } else v += c; }
@@ -1117,17 +1292,21 @@ function parseCSV(t) {
 $('bImport').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const rows = parseCSV((await f.text()).replace(/^﻿/, ''));
-    const head = (rows[0] || []).map(x => x.toLowerCase());
-    if (!head[0] || !head[0].includes('artikel')) throw new Error('Das ist keine Buchhaltungs-Datei aus dieser App.');
-    const key = it => [it.name, it.ek, it.vk, it.push, it.d].join('|'), have = new Set(items.map(key)); let n = 0;
+    const rows = parseCSV((await f.text()).replace(/^﻿/, '')), head = (rows[0] || []).map(x => x.trim().toLowerCase());
+    const col = name => head.findIndex(h => h.startsWith(name));
+    const cA = col('artikel'), cN = col('nr'), cE = col('einkauf'), cV = col('verkauf'), cP = col('push'), cD = col('einge'), cS = col('verkauft am');
+    if (cA < 0 || cE < 0) throw new Error('Das ist keine Buchhaltungs-Datei aus dieser App.');
+    const key = it => [it.nr, it.name, it.ek, it.vk, it.push].join('|'), have = new Set(items.map(key)), usedNr = new Set(items.map(it => it.nr)); let n = 0;
     for (const r of rows.slice(1)) {
-      if (!r.length || !r.some(x => x.trim()) || r[0] === 'Summe') continue;
-      const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: r[0] || '', ek: parse(r[1]), vk: parse(r[2]), push: parse(r[3]), d: r[5] || new Date().toISOString().slice(0, 10) };
-      if (r[6]) it.soldAt = r[6];
-      if (have.has(key(it))) continue; have.add(key(it)); items.unshift(it); n++;
+      if (!r.some(x => x.trim()) || (r[cA] || '').trim() === 'Summe' || (r[0] || '').trim() === 'Summe') continue;
+      const nr = cN >= 0 ? parseInt(r[cN], 10) : NaN;
+      const it = { id: newId(), nr: nr > 0 ? nr : 0, name: r[cA] || '', ek: parse(r[cE]), vk: parse(r[cV]), push: cP >= 0 ? parse(r[cP]) : null, d: (cD >= 0 && /^\d{4}-\d\d-\d\d$/.test(r[cD])) ? r[cD] : today() };
+      if (cS >= 0 && /^\d{4}-\d\d-\d\d$/.test(r[cS])) it.soldAt = r[cS];
+      if (it.nr && have.has(key(it))) continue;
+      if (!it.nr || usedNr.has(it.nr)) it.nr = ++lastNr; lastNr = Math.max(lastNr, it.nr); usedNr.add(it.nr);
+      if (have.has(key(it))) continue; have.add(key(it)); items.push(it); n++;
     }
-    save(); render(); toast(n ? `${n} Artikel geladen` : 'Alle Artikel waren schon drin');
+    items.sort((a, b) => b.nr - a.nr); save(); render(); toast(n ? `${n} Artikel geladen` : 'Alle Artikel waren schon drin');
   } catch (err) { toast(err.message || 'Datei konnte nicht gelesen werden'); }
 };
 let start = 'fotos'; try { start = localStorage.getItem('rs-tab') || 'fotos'; } catch {}
