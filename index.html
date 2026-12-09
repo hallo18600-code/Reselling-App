@@ -350,14 +350,18 @@ const fmtStatus = (el, msg, cls) => { el.textContent = msg || ''; el.className =
 
 /* ---------- Freisteller (KI im Browser, Fallback: Farbschlüssel) ---------- */
 let modelP = null;
-function loadScript(src) { return new Promise((ok, no) => { if (window.ort) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('KI-Bibliothek nicht erreichbar')); document.head.appendChild(s); }); }
+let ortP = null;
+// KI-Bibliothek nur EINMAL laden und einrichten (auch wenn Freisteller und Schärfe gleichzeitig starten)
+function loadScript(src) { return ortP || (ortP = new Promise((ok, no) => { if (window.ort) { ortEnv(); return ok(); } const s = document.createElement('script'); s.src = src; s.onload = () => { ortEnv(); ok(); }; s.onerror = () => { ortP = null; no(new Error('KI-Bibliothek nicht erreichbar')); }; document.head.appendChild(s); })); }
+// Immer nur eine KI-Berechnung gleichzeitig (gleichzeitige Läufe im Hintergrund-Worker liefern sonst kaputte Bilder)
+let ortQ = Promise.resolve();
+function ortRun(sess, feeds) { const r = ortQ.then(() => sess.run(feeds)); ortQ = r.catch(() => {}); return r; }
 function ortEnv() {
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1; ort.env.wasm.simd = true; ort.env.wasm.proxy = true;
   ort.env.wasm.wasmPaths = new URL('./', location.href).href;
 }
 async function loadModel() {
   await loadScript(ORT_SRC);
-  ortEnv();
   const buf = new Uint8Array(MODEL_SIZE); let off = 0;
   for (let i = 0; i < MODEL_CHUNKS; i++) {
     busy('Lade Freisteller-KI…', off / MODEL_SIZE);
@@ -371,43 +375,46 @@ async function loadModel() {
 // KI-Hochskalierung (Real-ESRGAN general x4v3, frei, läuft auf dem Gerät): echte Details statt nur Vergrößern
 let srP = null; const SR_MIX = +(new URLSearchParams(location.search).get('mix') ?? .35);
 async function srSession() {
-  if (!srP) srP = (async () => { if (!modelP) { await loadScript(ORT_SRC); ortEnv(); } const r = await fetch('esr.onnx'); if (!r.ok) throw new Error('Schärfe-KI fehlt');
+  if (!srP) srP = (async () => { await loadScript(ORT_SRC); const r = await fetch('esr.onnx'); if (!r.ok) throw new Error('Schärfe-KI fehlt');
     return ort.InferenceSession.create(await r.arrayBuffer(), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); })().catch(e => { srP = null; throw e; });
   return srP;
 }
 // Bild (RGBA) x4 hochrechnen; transparente Bereiche vorher mit Randfarben füllen, damit keine dunklen Säume entstehen
-async function upscale4(src, onProg) {
+async function upscale4(src, onProg, os = 4) {
   const sess = await srSession(), W = src.width, H = src.height, T = 192, P = 10;
   const fill = canvas(W, H), fx = fill.getContext('2d', { willReadFrequently: true });
   for (const b of [48, 24, 12, 6, 3]) { fx.filter = `blur(${b}px)`; fx.drawImage(src, 0, 0); fx.drawImage(src, 0, 0); }
   fx.filter = 'none'; fx.drawImage(src, 0, 0);
   const a = fx.getImageData(0, 0, W, H).data;
-  const out = canvas(W * 4, H * 4), ox = out.getContext('2d'), tiles = Math.ceil(W / T) * Math.ceil(H / T); let done = 0;
+  // Ergebnis gleich in der benötigten Größe zeichnen (os ≤ 4): spart Speicher, iPhones verlieren sonst große Canvas-Inhalte
+  os = Math.min(4, os); const out = canvas(Math.round(W * os), Math.round(H * os)), ox = out.getContext('2d'); ox.imageSmoothingQuality = 'high'; const tiles = Math.ceil(W / T) * Math.ceil(H / T); let done = 0;
   for (let y = 0; y < H; y += T) for (let x = 0; x < W; x += T) {
     const y0 = Math.max(0, y - P), x0 = Math.max(0, x - P), y1 = Math.min(H, y + T + P), x1 = Math.min(W, x + T + P), tw = x1 - x0, th = y1 - y0, n = tw * th, f = new Float32Array(3 * n);
     for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) { const k = ((y0 + j) * W + x0 + i) * 4, q = j * tw + i; f[q] = a[k] / 255; f[q + n] = a[k + 1] / 255; f[q + 2 * n] = a[k + 2] / 255; }
-    const r = (await sess.run({ input: new ort.Tensor('float32', f, [1, 3, th, tw]) })).output.data, TW = tw * 4, TH = th * 4, N = TW * TH;
+    const r = (await ortRun(sess, { input: new ort.Tensor('float32', f, [1, 3, th, tw]) })).output.data, TW = tw * 4, TH = th * 4, N = TW * TH;
     const id = new ImageData(TW, TH), d = id.data;
     for (let q = 0; q < N; q++) { d[q * 4] = r[q] * 255; d[q * 4 + 1] = r[q + N] * 255; d[q * 4 + 2] = r[q + 2 * N] * 255; d[q * 4 + 3] = 255; }
     const t = canvas(TW, TH); t.getContext('2d').putImageData(id, 0, 0);
     const sx = (x - x0) * 4, sy = (y - y0) * 4, cw = Math.min(T, W - x) * 4, ch = Math.min(T, H - y) * 4;
-    ox.drawImage(t, sx, sy, cw, ch, x * 4, y * 4, cw, ch);
+    const dx0 = Math.round(x * os), dy0 = Math.round(y * os), dx1 = Math.round((x + cw / 4) * os), dy1 = Math.round((y + ch / 4) * os);
+    ox.drawImage(t, sx, sy, cw, ch, dx0, dy0, dx1 - dx0, dy1 - dy0); t.width = t.height = 0;
     onProg && onProg(++done / tiles); await new Promise(r => setTimeout(r, 0));
   }
   // Transparenz: weich hochgerechnete Original-Maske
-  ox.globalCompositeOperation = 'destination-in'; ox.imageSmoothingQuality = 'high'; ox.drawImage(src, 0, 0, W * 4, H * 4);
+  fill.width = fill.height = 0;
+  ox.globalCompositeOperation = 'destination-in'; ox.drawImage(src, 0, 0, out.width, out.height); ox.globalCompositeOperation = 'source-over';
   return out;
 }
 // Freigestelltes Teil auf die Zielgröße im 4K-Bild bringen: wenn es kleiner ist, mit KI hochrechnen
 async function hdCut(p) {
   const c = p.cut, k = Math.min(OUT_W * .88 / c.width, OUT_H * .84 / c.height);
-  if (k < 1.3 || new URLSearchParams(location.search).has('nosr')) return c;
+  if (k < 1.8 || new URLSearchParams(location.search).has('nosr')) return c; // großes Handyfoto: echte Pixel behalten, nur wenn das Teil wirklich klein ist, hochrechnen
   if (p.hdP) return p.hdP;
   return p.hdP = (async () => {
     // höchstens halbe Zielgröße als Eingabe (dann x4 → doppelte Zielgröße, wird sauber verkleinert); hält es auf dem Handy schnell
     const s = Math.min(1, k / 2.5), tw = Math.round(c.width * s), th = Math.round(c.height * s);
     let src = c; if (tw < c.width) { src = canvas(tw, th); const x = src.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, tw, th); }
-    const up = await upscale4(src, f => busy('Schärfe auf echtes 4K…', f));
+    const up = await upscale4(src, f => busy('Schärfe auf echtes 4K…', f), c.width * k / src.width);
     // etwas vom Original zurückmischen: KI bringt scharfe Kanten/Logos, das Original die echte Stoffstruktur
     const ux = up.getContext('2d'); ux.save(); ux.globalCompositeOperation = 'source-atop'; ux.globalAlpha = SR_MIX; ux.imageSmoothingQuality = 'high'; ux.drawImage(c, 0, 0, up.width, up.height); ux.restore();
     return up;
@@ -423,7 +430,7 @@ async function aiMask(img) {
   const d = x.getImageData(0, 0, RES, RES).data, n = RES * RES, f = new Float32Array(3 * n);
   for (let i = 0, j = 0; j < n; i += 4, j++) { f[j] = (d[i] - 128) / 256; f[j + n] = (d[i + 1] - 128) / 256; f[j + 2 * n] = (d[i + 2] - 128) / 256; }
   const feeds = {}; feeds[sess.inputNames[0]] = new ort.Tensor('float32', f, [1, 3, RES, RES]);
-  const out = await sess.run(feeds);
+  const out = await ortRun(sess, feeds);
   const m = out[sess.outputNames[0]].data;
   const mc = canvas(RES, RES), mx = mc.getContext('2d'), md = mx.createImageData(RES, RES);
   // Maske säubern: weiche Reste weg, nur das Teil (größte Fläche) behalten
@@ -445,15 +452,16 @@ async function aiMask(img) {
     md.data[j * 4 + 3] = a;
   }
   // Hintergrundfarbe vom Bildrand schätzen (nur wenn der Rand einfarbig ist, z. B. weiße Wand, Bettlaken, Boden)
-  let bgCol = null;
+  let bgCol = null, bgFlat = 0;
   { const rs = [], gs = [], bs = []; const take = k => { rs.push(d[k * 4]); gs.push(d[k * 4 + 1]); bs.push(d[k * 4 + 2]); };
     for (let i = 0; i < RES; i += 4) { take(i); take(n - RES + i); take(i * RES); take(i * RES + RES - 1); }
     const med = a => a.sort((x, y) => x - y)[a.length >> 1], c = [med(rs), med(gs), med(bs)];
     let near = 0; for (let i = 0; i < rs.length; i++) if (Math.hypot(rs[i] - c[0], gs[i] - c[1], bs[i] - c[2]) < 30) near++;
-    if (near > rs.length * .6) bgCol = c; }
+    if (near > rs.length * .6) { bgCol = c; bgFlat = near / rs.length; } }
   // Flächen in Hintergrundfarbe, die die KI nur unsicher zum Teil zählt, wieder freistellen (Reste unter den Armen, zwischen Beinen)
+  const KO = Object.assign({ mt: .95, big: 40, lo1: .9, small: 10, lo2: .3, dist: 32 }, window.RS_KO || {});
   if (bgCol) {
-    const isB = k => md.data[k * 4 + 3] > 0 && m[k] < .985 && Math.hypot(d[k * 4] - bgCol[0], d[k * 4 + 1] - bgCol[1], d[k * 4 + 2] - bgCol[2]) < 32;
+    const isB = k => md.data[k * 4 + 3] > 0 && m[k] < KO.mt && Math.hypot(d[k * 4] - bgCol[0], d[k * 4 + 1] - bgCol[1], d[k * 4 + 2] - bgCol[2]) < KO.dist;
     const seen = new Uint8Array(n);
     for (let j = 0; j < n; j++) {
       if (seen[j] || !isB(j)) continue;
@@ -461,7 +469,7 @@ async function aiMask(img) {
       while (stk.length) { const k = stk.pop(), px = k % RES; for (const nb of [k - 1, k + 1, k - RES, k + RES]) { if (nb < 0 || nb >= n || (nb === k - 1 && px === 0) || (nb === k + 1 && px === RES - 1)) continue; if (!seen[nb] && isB(nb)) { seen[nb] = 1; stk.push(nb); comp.push(nb); } } }
       // nur entfernen, wenn die KI dort selbst unsicher ist (weiße Kordeln/Logos sind sicher erkannt und bleiben)
       let lo = 1; for (const k of comp) if (m[k] < lo) lo = m[k];
-      if (comp.length > 40 && lo < .9 || comp.length > 10 && lo < .5) for (const k of comp) md.data[k * 4 + 3] = 0;
+      if (comp.length > KO.big && lo < KO.lo1 || comp.length > KO.small && lo < KO.lo2) for (const k of comp) md.data[k * 4 + 3] = 0;
     }
   }
   // Löcher im Teil füllen (z. B. helle Schrift auf dem Shirt), alles was nicht vom Rand aus erreichbar ist
@@ -483,7 +491,7 @@ async function aiMask(img) {
     if (!isBg && (comp.length < area * .0004 || pr / comp.length > .3)) for (const k of comp) md.data[k * 4 + 3] = 255;
   }
   mx.putImageData(md, 0, 0);
-  mc.bgCol = bgCol;
+  mc.bgCol = bgCol; mc.bgFlat = bgFlat;
   return mc;
 }
 function keyMask(img) {
@@ -570,7 +578,7 @@ function refineEdges(src, mask) {
     for (let i = 0; i < N; i++) tmp[i] = d[i * 4 + c] * outer[i]; Bo.push(boxBlur(tmp, W, H, rr));
   }
   // Bei einfarbigem Hintergrund (z. B. weiße Wand) ist dessen Farbe bekannt: aus den Randpixeln herausrechnen, damit kein heller Saum bleibt
-  const bc = mask.bgCol && !window.RS_NOBG ? mask.bgCol : null;
+  const bc = mask.bgCol && mask.bgFlat >= (window.RS_FLAT ?? 2) && !window.RS_NOBG ? mask.bgCol : null;
   if (bc) for (let i = 0; i < N; i++) {
     const t = P[i]; if (!(t > .04 && t < .985)) continue; const j = i * 4, tt = Math.max(t, .35);
     for (let c = 0; c < 3; c++) { let v = (d[j + c] - (1 - tt) * bc[c]) / tt; d[j + c] = v < 0 ? 0 : v > 255 ? 255 : v; }
@@ -690,12 +698,24 @@ async function composeLocal(cut, look) {
   const em = canvas(OUT_W, OUT_H), ex = em.getContext('2d');
   ex.drawImage(sil, cx - w / 2, cy - h / 2); ex.globalCompositeOperation = 'destination-out'; ex.filter = `blur(${Math.round(OUT_W * .004)}px)`; ex.drawImage(sil, cx - w / 2, cy - h / 2); ex.drawImage(sil, cx - w / 2, cy - h / 2);
   lx.globalCompositeOperation = 'destination-in'; lx.drawImage(em, 0, 0);
-  x.save(); x.globalAlpha = .45; x.drawImage(lw, 0, 0); x.restore();
+  x.save(); x.globalAlpha = .3; x.drawImage(lw, 0, 0); x.restore();
   // Teil bekommt das gleiche Licht und Korn wie der Boden
   x.save(); x.globalCompositeOperation = 'source-atop'; const l = x.createLinearGradient(0, 0, OUT_W, OUT_H); l.addColorStop(0, 'rgba(255,250,240,.06)'); l.addColorStop(1, 'rgba(0,0,0,.06)'); x.fillStyle = l; x.fillRect(0, 0, OUT_W, OUT_H); x.restore();
   grain(x, OUT_W, OUT_H, .06);
 
   return c;
+}
+// KI-Bilder (z. B. von Gemini) kommen nur in ca. 1000 px: vor dem 4K-Zuschnitt mit der Schärfe-KI hochrechnen
+async function to4kHD(img) {
+  const { w, h } = dims(img), r = OUT_W / OUT_H, sw = w / h > r ? h * r : w, k = OUT_W / sw;
+  if (k < 1.3 || new URLSearchParams(location.search).has('nosr')) return to4k(img);
+  try {
+    const s = Math.min(1, k / 2.5), c = canvas(Math.round(w * s), Math.round(h * s)), cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(img, 0, 0, c.width, c.height);
+    const up = await upscale4(c, f => busy('Schärfe auf echtes 4K…', f), k * w / c.width), ux = up.getContext('2d');
+    ux.save(); ux.globalAlpha = SR_MIX; ux.imageSmoothingQuality = 'high'; ux.drawImage(img, 0, 0, up.width, up.height); ux.restore();
+    if (window.RS_DBG) { const m = cv => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += d[i]; return Math.round(t / (d.length / 4)); }; console.log('dbg c', m(c), 'up', m(up)); }
+    return to4k(up);
+  } catch (e) { console.warn('Hochskalierung', e); return to4k(img); }
 }
 function to4k(img) {
   const { w, h } = dims(img), r = OUT_W / OUT_H; let sw = w, sh = h; if (w / h > r) sw = h * r; else sh = w / r;
@@ -790,7 +810,7 @@ async function go() {
       // 1) Produktfoto auf realistischem Hintergrund
       let img = null, label = LOOKS.find(l => l.id === st.look).name;
       if (gemImgState !== false) {
-        try { setProgress(go.prefix + 'Gemini erstellt das Foto…', step / steps); img = to4k(await geminiImage([garment, await toBlob(scaledCanvas(await bgImg(st.look), 1024), 'image/jpeg', .9)], productPrompt(st.look))); gemImgState = true; label += ' · KI'; }
+        try { setProgress(go.prefix + 'Gemini erstellt das Foto…', step / steps); img = await to4kHD(await geminiImage([garment, await toBlob(scaledCanvas(await bgImg(st.look), 1024), 'image/jpeg', .9)], productPrompt(st.look))); gemImgState = true; label += ' · KI'; }
         catch (e) { handleGemErr(e, notes); }
       }
       if (!img) {
@@ -810,7 +830,7 @@ async function go() {
           try {
             setProgress(go.prefix + 'Gemini zieht der Person das Teil an…', step / steps);
             const person = await toBlob(scaledCanvas(st.person, 1536), 'image/jpeg', .92);
-            await addResult(to4k(await geminiImage([person, garment], tryonPrompt)), p.name + '_tragebild', 'Tragebild · KI'); gemImgState = true;
+            await addResult(await to4kHD(await geminiImage([person, garment], tryonPrompt)), p.name + '_tragebild', 'Tragebild · KI'); gemImgState = true;
           } catch (e) { handleGemErr(e, notes); }
         }
         if (gemImgState === false && !tryDone) { setProgress(go.prefix + 'Bereite das Tragebild vor…', step / steps); await prepTryon(p); tryDone = true; }
@@ -963,7 +983,7 @@ JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie"
     const low = infos.toLowerCase(), brand = (BRANDS.find(b => low.includes(b)) || '');
     const style = ['vintage', 'y2k', 'oldmoney', 'streetwear', 'gorpcore', 'pashanim', 'retro', 'oversized'];
     const tags = [...new Set([...infos.split(/[ ,]+/).map(tagify).filter(w => w.length > 2), tagify(brand), ...style, 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'cleanfit'])].filter(Boolean).slice(0, 28);
-    const head = infos ? infos.split(',')[0].trim() : 'Teil';
+    const head = infos ? infos.split(',')[0].trim() : 'Kleidungsstück';
     r = { titel: (head.charAt(0).toUpperCase() + head.slice(1)).slice(0, 56) + ' 🔥', beschreibung: `Hallo 👋 ich verkaufe hier ${infos || 'dieses Teil'}.\n\n✨ Zustand: siehe Bilder\n\n💬 Falls du Fragen hast, melde dich gerne!\n📦 Schneller & sicherer Versand\n🤝 Bundle-Rabatt bei mehreren Teilen\n❌ Keine Rückgabe/Rücknahme`, hashtags: tags };
   }
   $('textBox').hidden = false;
@@ -1052,7 +1072,7 @@ function buildLooks() {
 }
 
 function init() {
-  if (location.hash === '#debug') window.RS = { aiMask, refineEdges, scaledCanvas, loadImg, canvas };
+  if (location.hash === '#debug') window.RS = { aiMask, refineEdges, scaledCanvas, loadImg, canvas, upscale4, to4kHD, to4k };
   buildLooks();
   $('upPhotos').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
   const drop = $('drop');
