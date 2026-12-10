@@ -33,14 +33,15 @@
    "foto": "lacoste-zipper.jpg"
   },
   {
-   "name": "Lacoste Steppjacke",
+   "name": "Lacoste Steppjacke (leichte Daunenjacke)",
    "ek": 40,
    "vk": [
     80,
     100
    ],
    "saison": "winter",
-   "foto": "lacoste-stepp.jpg"
+   "foto": "lacoste-stepp.jpg",
+   "notiz": "Dünne Daunen-Steppjacke, keine dicke Pufferjacke"
   },
   {
    "name": "Ralph Lauren Zipper (Kapuzen-Sweatjacke)",
@@ -94,7 +95,7 @@
    "notiz": "Gestrickt, mit dem Polo-Bären drauf"
   },
   {
-   "name": "Ralph Lauren Steppjacke",
+   "name": "Ralph Lauren Steppjacke (leichte Daunenjacke)",
    "ek": 45,
    "vk": [
     90,
@@ -102,7 +103,7 @@
    ],
    "saison": "winter",
    "foto": "rl-stepp.jpg",
-   "notiz": "Max. EK 40–45 €"
+   "notiz": "Dünne Daunen-Steppjacke, keine dicke Pufferjacke. Max. EK 40–45 €"
   },
   {
    "name": "Ralph Lauren Pufferjacke (shiny)",
@@ -189,24 +190,26 @@
    "notiz": "Gute Farben: Blau, Schwarz, Weiß. Max. EK 12–15 €"
   },
   {
-   "name": "Fred Perry kurze Hose",
+   "name": "Fred Perry kurze Hose (Sweat)",
    "ek": 20,
    "vk": [
     35,
     45
    ],
    "saison": "sommer",
-   "foto": "fp-short.jpg"
+   "foto": "fp-short.jpg",
+   "notiz": "Sweatshorts, keine Jeans oder Chino"
   },
   {
-   "name": "Ralph Lauren kurze Hose",
+   "name": "Ralph Lauren kurze Hose (Sweat)",
    "ek": 20,
    "vk": [
     38,
     45
    ],
    "saison": "sommer",
-   "foto": "rl-short.jpg"
+   "foto": "rl-short.jpg",
+   "notiz": "Sweatshorts, keine Jeans oder Chino"
   },
   {
    "name": "Ralph Lauren Longsleeve",
@@ -268,6 +271,26 @@
    ],
    "saison": "sommer",
    "foto": "moncler-polo.jpg"
+  },
+  {
+   "name": "Lacoste Harrington Jacke (Blouson)",
+   "ek": 30,
+   "vk": [
+    60,
+    70
+   ],
+   "saison": "sommer",
+   "foto": "lacoste-harrington.jpg"
+  },
+  {
+   "name": "Ralph Lauren Harrington Jacke (Blouson)",
+   "ek": 40,
+   "vk": [
+    80,
+    90
+   ],
+   "saison": "sommer",
+   "foto": "rl-harrington.jpg"
   }
  ]
 }
