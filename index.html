@@ -192,6 +192,12 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
 .edit .res2{display:flex;justify-content:space-between;align-items:baseline;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-weight:700}
 .edit .res2 b{font-size:22px;font-variant-numeric:tabular-nums}
 .edit .acts{display:grid;grid-template-columns:auto 1fr;gap:8px}
+.edit .pic{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.edit .pic button{min-height:40px;padding:6px 12px;font-size:14px}
+.edit .pic .pv{width:100%;display:none}
+.edit .pic .pv.on{display:block}
+.edit .pic .pv img{display:block;max-width:180px;max-height:225px;border-radius:12px;border:1px solid var(--line);object-fit:cover}
+.sheet td.art .cam{font-size:11px;margin-left:4px;opacity:.7}
 .edit .delb.arm{border-color:var(--danger);color:var(--danger)}
 /* Einkaufspreis-Karte während die KI arbeitet */
 .ekpop{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:calc(100% - 24px);max-width:520px;z-index:65;background:var(--surface);border:1px solid rgba(60,255,143,.45);border-radius:18px;padding:14px;display:grid;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:ekin .25s ease-out}
@@ -1053,6 +1059,7 @@ async function go() {
         img = await composeLocal(hd, st.look);
       }
       await addResult(img, p.name + '_' + st.look, label); step++;
+      if (t.buch && !t.picSet && !p.isDetail) { t.picSet = true; window.RSBuch.pic(t.buch.id, img).catch(() => {}); }
       // 2) Tragebild
       if (st.person && !p.isDetail) {
         if (gemImgState !== false) {
@@ -1066,6 +1073,7 @@ async function go() {
         step++;
       }
     }
+    if (t.buch && !t.picSet && st.results[0]) { t.picSet = true; window.RSBuch.pic(t.buch.id, st.results[0].blob).catch(() => {}); }
     go.prefix = T > 1 ? `Teil ${ti + 1}/${T}: ` : '';
     setProgress(go.prefix + 'Schreibe Anzeigentext…', Math.min(.98, step / steps));
     await makeText();
@@ -1529,7 +1537,7 @@ function render() {
   for (const it of list) {
     const gv = gain(it);
     h += `<tr data-id="${it.id}" class="${hl === it.id ? 'hl' : ''}"><td class="nr">${nrTxt(it.nr)}</td>
-      <td class="art"><span>${esc(it.name || 'Ohne Namen')}</span></td>
+      <td class="art"><span>${esc(it.name || 'Ohne Namen')}</span>${it.img ? '<span class="cam" aria-label="hat Bild">📷</span>' : ''}</td>
       <td class="${it.ek == null ? 'dim' : ''}">${it.ek == null ? '–' : cellNum(it.ek)}</td><td class="${it.vk == null ? 'dim' : ''}">${it.vk == null ? '–' : cellNum(it.vk)}</td>
       <td class="${it.push == null ? 'dim' : ''}">${it.push == null ? '–' : cellNum(it.push)}</td>
       ${sold(it) ? `<td class="g ${gv < 0 ? 'neg' : 'pos'}">${cellNum(gv)}</td>` : '<td class="open">offen</td>'}</tr>`;
@@ -1591,6 +1599,7 @@ function openEdit(id, isNew) {
       <label class="field">Eingestellt am<input type="date" data-f="d" value="${it.d || ''}"></label>
       <label class="field">Verkauft am<input type="date" data-f="soldAt" value="${it.soldAt || ''}"></label>
     </div>
+    <div class="pic">${it.img ? '<button type="button" data-pic="show">📷 Bild ansehen</button><button type="button" data-pic="pick">Ändern</button><button type="button" data-pic="del">Entfernen</button>' : '<button type="button" data-pic="pick">📷 Bild hinzufügen (optional)</button>'}<input type="file" accept="image/*" hidden><div class="pv"></div></div>
     <div class="res2"><span>Gewinn</span><b id="eGain"></b></div>
     <div class="acts"><button type="button" class="delb">Löschen</button><button type="button" class="primary" style="min-height:50px;font-size:16px" data-close>Fertig</button></div>
   </div>`;
@@ -1607,11 +1616,21 @@ function openEdit(id, isNew) {
   });
   ovl.addEventListener('change', e => { const f = e.target.dataset.f; if (['ek', 'vk', 'push'].includes(f)) e.target.value = plain(it[f]); });
   ovl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); const all = [...ovl.querySelectorAll('input')], i = all.indexOf(e.target); if (all[i + 1] && all[i + 1].type !== 'date') all[i + 1].focus(); else e.target.blur(); } if (e.key === 'Escape') closeEdit(); });
-  ovl.addEventListener('click', e => {
+  const picRow = () => { const pr = ovl?.querySelector('.pic'); if (!pr) return; pr.querySelectorAll('button').forEach(b => b.remove()); pr.insertAdjacentHTML('afterbegin', it.img ? '<button type="button" data-pic="show">📷 Bild ansehen</button><button type="button" data-pic="pick">Ändern</button><button type="button" data-pic="del">Entfernen</button>' : '<button type="button" data-pic="pick">📷 Bild hinzufügen (optional)</button>'); };
+  const showPic = async () => { const pv = ovl.querySelector('.pv'); const r = await imgDB.get(it.id).catch(() => null); if (!r?.b) { pv.textContent = 'Kein Bild gespeichert'; pv.classList.add('on'); return; }
+    const u = URL.createObjectURL(r.b); pv.innerHTML = `<img src="${u}" alt="Bild von ${esc(it.name || 'Artikel')}">`; pv.classList.add('on'); const b = ovl.querySelector('[data-pic=show]'); if (b) b.textContent = 'Bild ausblenden'; };
+  ovl.querySelector('.pic input').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (await setPic(it, f, false)) { picRow(); showPic(); toast('Bild gespeichert'); } else toast('Bild konnte nicht gespeichert werden'); });
+  ovl.addEventListener('click', async e => {
+    const pb = e.target.closest('[data-pic]');
+    if (pb) { const a = pb.dataset.pic, pv = ovl.querySelector('.pv');
+      if (a === 'pick') ovl.querySelector('.pic input').click();
+      else if (a === 'show') { if (pv.classList.contains('on')) { pv.classList.remove('on'); pb.textContent = '📷 Bild ansehen'; } else showPic(); }
+      else if (a === 'del') { await imgDB.del(it.id).catch(() => {}); delete it.img; save(); pv.classList.remove('on'); pv.innerHTML = ''; picRow(); render(); }
+      return; }
     if (e.target === ovl || e.target.closest('[data-close]')) return closeEdit();
     const b = e.target.closest('.delb'); if (!b) return;
     if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('arm'); b.textContent = 'Löschen'; } }, 3000); return; }
-    items = items.filter(x => x.id !== it.id); save(); closeEdit(true); render(); toast(`Nr. ${nrTxt(it.nr)} gelöscht`);
+    items = items.filter(x => x.id !== it.id); if (it.img) imgDB.del(it.id).catch(() => {}); save(); closeEdit(true); render(); toast(`Nr. ${nrTxt(it.nr)} gelöscht`);
   });
   if (isNew) setTimeout(() => ovl?.querySelector('[data-f=name]').focus(), 60);
 }
@@ -1628,8 +1647,21 @@ $('bAdd').onclick = () => { const it = addItem(''); filter = 'all'; $('bSearch')
 $('bSearch').addEventListener('input', render);
 $('bFilter').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (!b) return; filter = b.dataset.f; render(); });
 
+// Kleine Bilder zu den Artikeln (IndexedDB, damit der normale Speicher nicht voll läuft)
+const imgDB = (() => { let p = null; const db = () => p || (p = new Promise((ok, no) => { const r = indexedDB.open('rs-buch-img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('img', mode), st = t.objectStore('img'), r = fn(st); t.oncomplete = () => ok(r?.result); t.onerror = () => no(t.error); }); };
+  return { get: id => tx('readonly', s => s.get(id)), put: (id, v) => tx('readwrite', s => s.put(v, id)), del: id => tx('readwrite', s => s.delete(id)) }; })();
+async function smallJpeg(src) { // Bild/Blob → kleines JPEG (max. 360 px)
+  const im = src instanceof Blob ? await createImageBitmap(src) : src, w = im.width, h = im.height, f = Math.min(1, 360 / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * f); c.height = Math.round(h * f); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', .78));
+}
+async function setPic(it, src, auto) { try { const b = await smallJpeg(src); await imgDB.put(it.id, { b, auto: !!auto }); it.img = auto ? 'auto' : 'own'; save(); if (!$('paneBuch').hidden) render(); return true; } catch (e) { console.warn('Bild', e); return false; } }
+
 // Schnittstelle für den Fotos-Bereich: Teil automatisch eintragen
 window.RSBuch = {
+  // Vorschaubild aus den fertigen Fotos; ein selbst gewähltes Bild wird nicht überschrieben
+  async pic(id, src) { const it = byId(id); if (it && it.img !== 'own') await setPic(it, src, true); },
   add(name, ek) { const it = addItem(name || 'Neues Teil', true); if (ek != null) { it.ek = ek; save(); } if (!$('paneBuch').hidden) render(); return { id: it.id, nr: it.nr, nrTxt: nrTxt(it.nr) }; },
   rename(id, name) { const it = byId(id); if (it && it.auto !== false && name) { it.name = name; save(); if (!$('paneBuch').hidden) render(); } },
   exists: id => !!byId(id),
