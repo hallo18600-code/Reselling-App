@@ -164,6 +164,19 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
 .sheet td.art{text-align:left;white-space:normal;font-weight:700;line-height:1.25;word-break:break-word;display:table-cell}
 .sheet td.art span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sheet td.art small{display:block;font-weight:600;font-size:11px;color:var(--warn)}
+/* schlanke Ansicht: nur Artikel, Einkauf, Verkauf, Gewinn; keine senkrechten Linien */
+.sheet.slim table{font-size:15px}
+.sheet.slim col.c-m{width:58px}.sheet.slim col.c-g{width:70px}
+.sheet.slim th,.sheet.slim td{border-right:0}
+.sheet.slim th{font-size:11px;padding:10px 8px;background:transparent}
+.sheet.slim td{padding:13px 8px}
+.sheet.slim tbody tr:nth-child(even) td{background:transparent}
+.sheet.slim td.art{white-space:normal}
+.sheet.slim td.art span.nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.sheet.slim td.art span.nrs,.sheet.slim td.art span.cam{display:inline}
+.sheet.slim td.art .nrs{color:var(--muted);font-size:12px;font-weight:700;margin-right:6px}
+.sheet.slim td.dim{color:var(--muted)}
+.sheet.slim tfoot td{font-size:15px;padding:12px 8px}
 .sheet td.g{font-weight:800}
 .sheet td.open{color:var(--muted);font-weight:600;font-size:12px}
 .sheet td.dim{color:#59615c}
@@ -360,13 +373,13 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
       <button type="button" data-f="sold" aria-pressed="false">Verkauft<span class="n" id="nSold"></span></button>
     </div>
     <input class="search" id="bSearch" type="search" placeholder="🔍 Artikel oder Nummer suchen…" hidden>
-    <div class="sheet" id="sheet"></div>
-    <p class="note" style="margin-top:-8px">Tippe auf eine Zeile zum Bearbeiten. <b>Gewinn = Verkauf − Einkauf − Push</b>. Ohne Verkaufspreis ist der Artikel „offen“ und zählt noch nicht zum Gewinn.</p>
+    <div class="sheet slim" id="sheet"></div>
+    <p class="note" style="margin-top:-8px">Tippe auf einen Artikel, um ihn zu bearbeiten.</p>
     <div class="chart" id="chart" hidden>
       <div class="top"><div class="label" style="margin:0">Gewinn pro Monat</div><div class="tip" id="chartTip"></div></div>
       <svg id="chartSvg" viewBox="0 0 340 170" role="img" aria-label="Gewinn pro Monat"></svg>
     </div>
-    <div class="stats">
+    <div class="stats" hidden>
       <div class="stat"><span>Verkauft</span><b id="sSold">0</b></div>
       <div class="stat"><span>Noch offen</span><b id="sOpen">0</b></div>
       <div class="stat"><span>Ø Gewinn</span><b id="sAvg">–</b></div>
@@ -375,7 +388,7 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
       <button type="button" id="bExport">Als Excel sichern</button>
       <label class="btn" style="cursor:pointer">Datei laden<input type="file" id="bImport" accept=".csv,text/csv" hidden></label>
     </div>
-    <p class="note">Alles bleibt nur auf diesem Gerät. Tipp: ab und zu „Als Excel sichern“, dann hast du ein Backup. Wenn du die App vom Homescreen öffnest, hat sie einen eigenen Speicher.</p>
+    <p class="note">Gespeichert nur auf diesem Handy. Ab und zu „Als Excel sichern“ als Backup.</p>
   </div>
   <div class="pane" id="panePreise" hidden>
     <div class="gseg pseg" id="pSeason" role="group" aria-label="Saison"><button type="button" data-s="winter" aria-pressed="false">❄️ Herbst/Winter</button><button type="button" data-s="sommer" aria-pressed="false">☀️ Frühling/Sommer</button></div>
@@ -1532,18 +1545,19 @@ function visible() {
 function render() {
   $('bSearch').hidden = items.length < 8 && !$('bSearch').value;
   const list = visible(), sum = f => list.reduce((s, it) => s + (it[f] || 0), 0), g = list.filter(sold).reduce((s, it) => s + gain(it), 0);
-  let h = `<table><colgroup><col class="c-nr"><col><col class="c-m"><col class="c-m"><col class="c-p"><col class="c-g"></colgroup>
-    <thead><tr><th>Nr</th><th>Artikel</th><th>Einkauf</th><th>Verkauf</th><th>Push</th><th>Gewinn</th></tr></thead><tbody>`;
+  // nur das Wichtigste: Artikel, Einkauf, Verkauf, Gewinn (Push-Gebühren stecken im Gewinn und stehen beim Antippen)
+  const n0 = v => v == null ? '–' : Number.isInteger(v) ? String(v) : cellNum(v);
+  let h = `<table><colgroup><col><col class="c-m"><col class="c-m"><col class="c-g"></colgroup>
+    <thead><tr><th>Artikel</th><th>EK €</th><th>VK €</th><th>Gewinn</th></tr></thead><tbody>`;
   for (const it of list) {
     const gv = gain(it);
-    h += `<tr data-id="${it.id}" class="${hl === it.id ? 'hl' : ''}"><td class="nr">${nrTxt(it.nr)}</td>
-      <td class="art"><span>${esc(it.name || 'Ohne Namen')}</span>${it.img ? '<span class="cam" aria-label="hat Bild">📷</span>' : ''}</td>
-      <td class="${it.ek == null ? 'dim' : ''}">${it.ek == null ? '–' : cellNum(it.ek)}</td><td class="${it.vk == null ? 'dim' : ''}">${it.vk == null ? '–' : cellNum(it.vk)}</td>
-      <td class="${it.push == null ? 'dim' : ''}">${it.push == null ? '–' : cellNum(it.push)}</td>
-      ${sold(it) ? `<td class="g ${gv < 0 ? 'neg' : 'pos'}">${cellNum(gv)}</td>` : '<td class="open">offen</td>'}</tr>`;
+    h += `<tr data-id="${it.id}" class="${hl === it.id ? 'hl' : ''}">
+      <td class="art"><span class="nm"><span class="nrs">${nrTxt(it.nr)}</span>${esc(it.name || 'Ohne Namen')}${it.img ? ' <span class="cam" aria-label="hat Bild">📷</span>' : ''}</span></td>
+      <td class="${it.ek == null ? 'dim' : ''}">${n0(it.ek)}</td><td class="${it.vk == null ? 'dim' : ''}">${n0(it.vk)}</td>
+      ${sold(it) ? `<td class="g ${gv < 0 ? 'neg' : 'pos'}">${n0(gv)}</td>` : '<td class="open">offen</td>'}</tr>`;
   }
   h += '</tbody>';
-  if (list.length) h += `<tfoot><tr><td colspan="2">Summe${list.length < items.length ? ' (Filter)' : ''}</td><td>${cellNum(sum('ek'))}</td><td>${cellNum(sum('vk'))}</td><td>${cellNum(sum('push'))}</td><td class="${g < 0 ? 'neg' : 'pos'}">${cellNum(g)}</td></tr></tfoot>`;
+  if (list.length) h += `<tfoot><tr><td>Summe${list.length < items.length ? ' (Filter)' : ''}</td><td>${n0(sum('ek'))}</td><td>${n0(sum('vk'))}</td><td class="${g < 0 ? 'neg' : 'pos'}">${n0(g)}</td></tr></tfoot>`;
   h += '</table>';
   if (!items.length) h += `<div class="empty">Noch keine Artikel.<br>Tippe auf „+ Artikel hinzufügen“ oder erstelle Fotos, dann landet das Teil automatisch hier.</div>`;
   else if (!list.length) h += `<div class="empty">Keine Artikel in dieser Ansicht.</div>`;
@@ -1554,7 +1568,7 @@ function summary() {
   const all = items.filter(sold), G = all.reduce((s, it) => s + gain(it), 0), open = items.filter(it => !sold(it));
   $('bTotal').textContent = fmt(G); $('bTotal').className = G < 0 ? 'neg' : all.length ? 'pos' : '';
   const bound = open.reduce((s, it) => s + (it.ek || 0) + (it.push || 0), 0);
-  $('bSub').textContent = all.length ? `aus ${all.length} verkauften Artikel${all.length === 1 ? '' : 'n'}` + (open.length ? ` · ${fmt(bound)} stecken in ${open.length} offenen` : '') : (open.length ? `${open.length} Artikel noch offen · ${fmt(bound)} investiert` : 'Noch nichts eingetragen');
+  $('bSub').textContent = items.length ? `${all.length} verkauft · ${open.length} offen` : 'Noch nichts eingetragen';
   $('sSold').textContent = all.length; $('sOpen').textContent = open.length; $('sAvg').textContent = all.length ? fmt(G / all.length) : '–';
   $('nAll').textContent = ' ' + items.length; $('nOpen').textContent = ' ' + open.length; $('nSold').textContent = ' ' + all.length;
   for (const b of $('bFilter').children) b.setAttribute('aria-pressed', String(b.dataset.f === filter));
