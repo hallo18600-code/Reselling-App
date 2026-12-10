@@ -61,7 +61,9 @@ button:disabled{opacity:.45;cursor:default}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
 .th{position:relative}
 .th img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
-.th button{position:absolute;top:4px;right:4px;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;font-size:13px;background:rgba(0,0,0,.72);border-color:rgba(255,255,255,.15)}
+.th .md{position:absolute;left:4px;right:4px;bottom:4px;top:auto;width:auto;height:24px;border-radius:8px;font-size:11px;font-weight:800;letter-spacing:.02em;background:rgba(0,0,0,.72);color:var(--fg)}
+.th .md.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.th button.rm{position:absolute;top:4px;right:4px;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;font-size:13px;background:rgba(0,0,0,.72);border-color:rgba(255,255,255,.15)}
 .person{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .person img,.person .ph{width:52px;height:65px;border-radius:9px;object-fit:cover;flex:none;border:1px solid var(--line);background:var(--raise)}
 .person .t{flex:1;font-size:14px}
@@ -480,6 +482,76 @@ async function upscale4(src, onProg, os = 4) {
   return out;
 }
 // Freigestelltes Teil auf die Zielgröße im 4K-Bild bringen: wenn es kleiner ist, mit KI hochrechnen
+/* ---------- Detailfotos (Logo, Etikett, Nahaufnahme): nicht ausschneiden ---------- */
+// Farbe vom Teil und vom Hintergrund des Gesamtfotos merken
+function cutStats(c, src) {
+  const S = 160, f = S / Math.max(c.width, c.height), w = Math.max(1, Math.round(c.width * f)), h = Math.max(1, Math.round(c.height * f));
+  const t = canvas(w, h), x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data;
+  x.clearRect(0, 0, w, h); x.drawImage(src, 0, 0, w, h); const o = x.getImageData(0, 0, w, h).data; // echte Farben (transparente Pixel sind sonst schwarz)
+  const g = [0, 0, 0]; let ng = 0; const gs = [], bs = [];
+  for (let i = 0; i < d.length; i += 4) { const c = [o[i], o[i + 1], o[i + 2]]; if (d[i + 3] > 230) { g[0] += c[0]; g[1] += c[1]; g[2] += c[2]; ng++; gs.push(c); } else if (d[i + 3] < 8) bs.push(c); }
+  if (!ng) return null;
+  const pick = (a, n) => a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.floor((i + .5) * a.length / n)]);
+  return { garm: g.map(v => v / ng), gS: pick(gs, 96), bS: pick(bs, 96) };
+}
+const cdist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+function smallPx(img, S = 160) { const { w, h } = dims(img), f = S / Math.max(w, h), W = Math.max(1, Math.round(w * f)), H = Math.max(1, Math.round(h * f)); const c = canvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H); return { W, H, d: x.getImageData(0, 0, W, H).data }; }
+function ring(px, fr = .04) { const { W, H, d } = px, m = Math.max(1, Math.round(Math.min(W, H) * fr)), o = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < m || y < m || x >= W - m || y >= H - m) { const k = (y * W + x) * 4; o.push([d[k], d[k + 1], d[k + 2]]); } return o; }
+const median3 = a => [0, 1, 2].map(c => a.map(v => v[c]).sort((x, y) => x - y)[a.length >> 1]);
+// Gesamtfoto: Rand = Hintergrund. Detailfoto: Rand besteht zum Großteil aus dem Stoff vom Teil
+async function classifyTeil(photos) {
+  const main = photos.find(p => p.detail === false) || photos.find(p => p.detail !== true) || photos[0];
+  const rr = ring(smallPx(main.img)), bgm = median3(rr), ds = rr.map(c => cdist(c, bgm)).sort((a, b) => a - b);
+  const ref = { bg: bgm, spread: ds[Math.floor(ds.length * .8)] || 0 };
+  if (photos.length < 2) { photos.forEach(p => p.isDetail = p.detail === true); return ref; }
+  if (!main.stats) await cutout(main).catch(() => {});
+  ref.garm = main.stats?.garm; ref.gS = main.stats?.gS; ref.bS = main.stats?.bS;
+  for (const p of photos) {
+    if (p.detail != null) { p.isDetail = p.detail; continue; }
+    if (p === main || !ref.garm || cdist(ref.garm, ref.bg) < 40) { p.isDetail = false; continue; }
+    const r = ring(smallPx(p.img)); let near = 0; for (const c of r) if (cdist(c, ref.garm) < cdist(c, ref.bg)) near++;
+    p.isDetail = near > r.length * .5;
+  }
+  return ref;
+}
+// Detailfoto: ganzes Foto bleibt, nur Flächen in Hintergrundfarbe, die am Bildrand hängen, werden durch den Boden ersetzt
+async function composeDetail(p, look, ref) {
+  const src = scaledCanvas(p.img, 2700), W = src.width, H = src.height, x = src.getContext('2d', { willReadFrequently: true });
+  const id = x.getImageData(0, 0, W, H), d = id.data, N = W * H, bg = ref.bg;
+  const thr = Math.min(Math.max(26, (ref.spread || 0) * 1.4), Math.max(26, (ref.garm ? cdist(ref.garm, bg) : 80) * .6)), isB = new Uint8Array(N), seen = new Uint8Array(N), st2 = [];
+  if (ref.gS?.length && ref.bS?.length > 8) {
+    // Farbvergleich mit echten Proben aus dem Gesamtfoto: näher am Hintergrund (Holz, Wand, Boden) als am Teil → Hintergrund
+    const lim = Math.max(60, (ref.spread || 0) * 2.5), lut = new Int8Array(32768).fill(-1), nn = (S, c) => { let m = 1e9; for (const q of S) { const v = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 + (q[2] - c[2]) ** 2; if (v < m) m = v; } return m; };
+    for (let i = 0; i < N; i++) { const k = (d[i * 4] >> 3) << 10 | (d[i * 4 + 1] >> 3) << 5 | d[i * 4 + 2] >> 3;
+      if (lut[k] < 0) { const c = [(d[i * 4] >> 3) * 8 + 4, (d[i * 4 + 1] >> 3) * 8 + 4, (d[i * 4 + 2] >> 3) * 8 + 4]; lut[k] = nn(ref.bS, c) * 1.6 < nn(ref.gS, c) && cdist(c, bg) < lim ? 1 : 0; }
+      isB[i] = lut[k]; }
+  } else for (let i = 0; i < N; i++) isB[i] = Math.hypot(d[i * 4] - bg[0], d[i * 4 + 1] - bg[1], d[i * 4 + 2] - bg[2]) < thr ? 1 : 0;
+  const push = i => { if (isB[i] && !seen[i]) { seen[i] = 1; st2.push(i); } };
+  for (let i = 0; i < W; i++) { push(i); push(N - W + i); } for (let j = 0; j < H; j++) { push(j * W); push(j * W + W - 1); }
+  if (window.RS_DBG) { let b = 0; for (let i = 0; i < N; i++) b += isB[i]; console.log('dbg det', JSON.stringify({ isB: b / N, gS: ref.gS?.length, bS: ref.bS?.length, bg: ref.bg, garm: ref.garm, b0: ref.bS?.slice(0, 4), g0: ref.gS?.slice(0, 4) })); }
+  let cnt = 0; while (st2.length) { const i = st2.pop(), px = i % W; cnt++; if (px > 0) push(i - 1); if (px < W - 1) push(i + 1); if (i >= W) push(i - W); if (i < N - W) push(i + W); }
+  // nur die großen zusammenhängenden Stoff-Flächen behalten (Maserung im Holz o. Ä. wird Hintergrund)
+  if (cnt > N * .01) {
+    const lab = new Int32Array(N), sizes = [0]; let L = 0;
+    for (let i = 0; i < N; i++) if (!seen[i] && !lab[i]) { L++; let n = 0; st2.push(i); lab[i] = L; while (st2.length) { const k = st2.pop(), px = k % W; n++;
+      for (const nb of [px > 0 ? k - 1 : -1, px < W - 1 ? k + 1 : -1, k - W, k + W]) if (nb >= 0 && nb < N && !seen[nb] && !lab[nb]) { lab[nb] = L; st2.push(nb); } } sizes.push(n); }
+    const big = Math.max(...sizes);
+    for (let i = 0; i < N; i++) if (lab[i] && sizes[lab[i]] < big * .15) { seen[i] = 1; cnt++; }
+  }
+  let img = src;
+  if (cnt > N * .01) {
+    const mc = canvas(W, H), mx = mc.getContext('2d'), mi = mx.createImageData(W, H);
+    for (let i = 0; i < N; i++) mi.data[i * 4 + 3] = seen[i] ? 0 : 255;
+    mx.putImageData(mi, 0, 0);
+    const sm = canvas(W, H), sx = sm.getContext('2d'); sx.filter = `blur(${Math.max(1, Math.round(W / 900))}px)`; sx.drawImage(mc, 0, 0);
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(sm, 0, 0); x.globalCompositeOperation = 'source-over';
+  }
+  const hd = await to4kHD(img);
+  const c = canvas(OUT_W, OUT_H), cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high';
+  if (cnt > N * .01) { cx.drawImage(await bgImg(look), 0, 0, OUT_W, OUT_H); vignette(cx, OUT_W, OUT_H, .12); }
+  cx.drawImage(hd, 0, 0); grain(cx, OUT_W, OUT_H, .04);
+  return c;
+}
 // Teil in Zielgröße aus dem ORIGINAL-Foto bauen (volle Kamera-Auflösung statt 2200-px-Kopie), Maske weich hochgezogen
 function hiResCut(p, k) {
   const c = p.cut, s = p.cutScale || 1, b = c.box;
@@ -625,7 +697,7 @@ async function cutoutRun(p) {
   catch (e) { console.warn(e); mask = keyMask(src); }
   busy('Verfeinere die Kanten…');
   await new Promise(r => setTimeout(r, 20));
-  const ref = refineEdges(src, mask); p.cut = cropAlpha(ref); p.cut.lut = ref.lut; p.cutScale = src.width / dims(p.img).w;
+  const ref = refineEdges(src, mask); p.stats = cutStats(ref, src); p.cut = cropAlpha(ref); p.cut.lut = ref.lut; p.cutScale = src.width / dims(p.img).w;
 }
 // Kanten in voller Auflösung nachziehen (Guided Filter am Foto) und Hintergrundfarbe aus den Rändern entfernen
 function boxBlur(a, W, H, r) {
@@ -952,13 +1024,17 @@ async function go() {
     if (!t.buch || !window.RSBuch?.exists(t.buch.id)) t.buch = window.RSBuch ? window.RSBuch.add(t.infos ? t.infos.split(',')[0].trim().slice(0, 60) : 'Neues Teil') : null;
     st.nrTxt = t.buch?.nrTxt || ''; st.textPhotos = t.photos; $('infos').value = t.infos || '';
     st.results = []; $('results').innerHTML = ''; $('textBox').hidden = true;
-    const tn = t.photos.length;
+    const tn = t.photos.length, dref = await classifyTeil(t.photos);
     for (const [i, p] of t.photos.entries()) {
       go.prefix = (T > 1 ? `Teil ${ti + 1}/${T}` : '') + (tn > 1 ? `${T > 1 ? ', ' : ''}Foto ${i + 1}/${tn}` : '') + (T > 1 || tn > 1 ? ': ' : '');
       const garment = await toBlob(scaledCanvas(p.img, 1536), 'image/jpeg', .92);
       // 1) Produktfoto auf realistischem Hintergrund
       let img = null, label = LOOKS.find(l => l.id === st.look).name;
-      if (gemImgState !== false) {
+      if (p.isDetail) {
+        setProgress(go.prefix + 'Detailfoto in 4K…', step / steps);
+        try { img = await composeDetail(p, st.look, dref); label += ' · Detail'; } catch (e) { console.warn('Detail', e); }
+      }
+      if (!img && gemImgState !== false) {
         try { setProgress(go.prefix + 'Gemini erstellt das Foto…', step / steps); img = await to4kHD(await geminiImage([garment, await toBlob(scaledCanvas(await bgImg(st.look), 1024), 'image/jpeg', .9)], productPrompt(st.look))); gemImgState = true; label += ' · KI'; }
         catch (e) { handleGemErr(e, notes); }
       }
@@ -968,13 +1044,17 @@ async function go() {
         setProgress(go.prefix + 'Setze auf ' + LOOKS.find(l => l.id === st.look).name + '…', (step + .7) / steps);
         await new Promise(r => setTimeout(r, 20));
         setProgress(go.prefix + 'Schärfe auf echtes 4K…', (step + .5) / steps);
+        if (!p.cut || !p.stats || p.cut.width * p.cut.height < (p.cut.box ? .03 : 0) * dims(p.img).w * dims(p.img).h * (p.cutScale || 1) ** 2) {
+          // Freisteller hat kaum etwas gefunden (Teil läuft aus dem Bild): wie ein Detailfoto behandeln statt leer
+          try { img = await composeDetail(p, st.look, dref); label += ' · Detail'; await addResult(img, p.name + '_' + st.look, label); step++; continue; } catch (e) { console.warn('Detail', e); }
+        }
         const hd = await hdCut(p);
         setProgress(go.prefix + 'Setze auf ' + LOOKS.find(l => l.id === st.look).name + '…', (step + .8) / steps);
         img = await composeLocal(hd, st.look);
       }
       await addResult(img, p.name + '_' + st.look, label); step++;
       // 2) Tragebild
-      if (st.person) {
+      if (st.person && !p.isDetail) {
         if (gemImgState !== false) {
           try {
             setProgress(go.prefix + 'Gemini zieht der Person das Teil an…', step / steps);
@@ -1273,9 +1353,13 @@ function renderThumbs() {
   for (const p of st.photos) {
     const d = document.createElement('div'); d.className = 'th';
     const im = document.createElement('img'); im.src = p.img.src; im.alt = '';
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Foto entfernen');
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'rm'; x.textContent = '×'; x.setAttribute('aria-label', 'Foto entfernen');
     x.onclick = () => { st.photos.splice(st.photos.indexOf(p), 1); renderThumbs(); };
-    d.append(im, x); el.appendChild(d);
+    // Gesamtfoto (wird freigestellt) oder Detailfoto (Logo, Etikett: bleibt ganz, nur echter Hintergrund wird ersetzt)
+    const md = document.createElement('button'); md.type = 'button'; md.className = 'md' + (p.detail === true ? ' on' : '');
+    md.textContent = p.detail === true ? '🔍 Detail' : p.detail === false ? '👕 Ganz' : 'Auto'; md.setAttribute('aria-label', 'Fotoart wechseln: Auto, Detail, Ganzes Teil');
+    md.onclick = () => { p.detail = p.detail == null ? true : p.detail === true ? false : undefined; renderThumbs(); };
+    d.append(im, x, md); el.appendChild(d);
   }
   $('btnNext').hidden = !st.photos.length;
   const q = $('queueTop'); q.innerHTML = ''; q.hidden = !st.queue.length;
