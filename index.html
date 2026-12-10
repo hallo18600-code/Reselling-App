@@ -243,7 +243,7 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
 .pv div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;font-variant-numeric:tabular-nums}
 .pv div+div{border-top:1px solid var(--line)}
 .pv small{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted);line-height:1.1}
-.pv b{font-size:17px;font-weight:900;white-space:nowrap}.pv b.sm{font-size:14px}
+.pv b{font-size:17px;font-weight:900;white-space:nowrap}.pv b.sm{font-size:14px}.pv b.xs{font-size:12.5px;letter-spacing:-.02em}
 .pv .ek b{color:var(--fg)}.pv .vk b{color:var(--accent)}
 .pi{display:flex;gap:12px;align-items:center;padding:10px 12px;min-width:0}
 .pi img,.pi .nf{width:72px;height:90px;border-radius:9px;object-fit:cover;flex:none;border:1px solid var(--line);background:var(--raise)}
@@ -1696,6 +1696,8 @@ poll();
 const $ = id => document.getElementById(id);
 const eur = v => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: v % 1 ? 2 : 0 }).format(v);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// VK als Zahl (45), Spanne [40, 50] oder Text "40-50"
+const vkRange = v => { const a = (Array.isArray(v) ? v : String(v ?? '').split(/[-–]/)).map(n => String(n).replace(',', '.').trim()).filter(Boolean).map(Number).filter(isFinite); return a.length >= 2 && a[0] !== a[1] ? a.slice(0, 2) : a.slice(0, 1); };
 let list = null, season = (() => { try { const v = localStorage.getItem('rs-saison'); if (v) return v; } catch {} const m = new Date().getMonth(); return m >= 8 || m <= 1 ? 'winter' : 'sommer'; })();
 async function load() {
   try { const r = await fetch('preise/preise.json', { cache: 'no-cache' }); const j = await r.json(); list = (Array.isArray(j) ? j : j.eintraege || []).filter(x => x && x.name); }
@@ -1710,10 +1712,10 @@ function render() {
   const rows = list.filter(x => inS(x) && (!q || x.name.toLowerCase().includes(q)));
   let h = '<div class="ph"><span>Max. EK / VK</span><span>Teil</span></div>';
   for (const x of rows) {
-    const ek = Number(x.ek), vk = Number(x.vk);
+    const ek = Number(x.ek), vk = vkRange(x.vk);
     const foto = x.foto ? (/^https?:|\//.test(x.foto) ? x.foto : 'preise/' + x.foto) : '';
-    const E = isFinite(ek) ? eur(ek) : '–', V = isFinite(vk) ? eur(vk) : '–';
-    h += `<div class="prow"><div class="pv"><div class="ek"><small>MAX.<br>EK</small><b class="${E.length > 6 ? 'sm' : ''}">${E}</b></div><div class="vk"><small>VK</small><b class="${V.length > 6 ? 'sm' : ''}">${V}</b></div></div>
+    const E = isFinite(ek) ? eur(ek) : '–', V = vk.length === 2 ? `${vk[0]}–${vk[1]} €` : isFinite(vk[0]) ? eur(vk[0]) : '–';
+    h += `<div class="prow"><div class="pv"><div class="ek"><small>MAX.<br>EK</small><b class="${E.length > 6 ? 'sm' : ''}">${E}</b></div><div class="vk"><small>VK</small><b class="${V.length > 8 ? 'xs' : V.length > 6 ? 'sm' : ''}">${V}</b></div></div>
       <div class="pi">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" data-zoom onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'nf',innerHTML:'Foto<br>folgt'}))">` : '<div class="nf">Foto<br>folgt</div>'}
       <div style="min-width:0"><div class="nm">${esc(x.name)}</div>${x.beispiel ? '<span class="ex">Beispiel</span>' : ''}${x.notiz ? `<div class="note" style="margin-top:4px">${esc(x.notiz)}</div>` : ''}</div></div></div>`;
   }

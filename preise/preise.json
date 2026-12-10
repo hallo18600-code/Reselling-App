@@ -1,8 +1,273 @@
 {
-  "hinweis": "Beispiele. Werden durch echte Einträge ersetzt. saison = winter (Herbst/Winter) oder sommer (Frühling/Sommer). foto = Dateiname im Ordner preise/ (leer, wenn noch kein Foto da ist).",
-  "eintraege": [
-    { "name": "Beispiel: Blaue shiny Pufferjacke", "ek": 100, "vk": 200, "saison": "winter", "foto": "", "beispiel": true },
-    { "name": "Beispiel: Ralph Lauren Hoodie grau", "ek": 15, "vk": 45, "saison": "winter", "foto": "", "beispiel": true },
-    { "name": "Beispiel: Lacoste Polo weiß", "ek": 10, "vk": 30, "saison": "sommer", "foto": "", "beispiel": true }
-  ]
+ "hinweis": "saison = winter (Herbst/Winter) oder sommer (Frühling/Sommer). ek = maximaler Einkaufspreis. vk = Zahl oder Spanne [von, bis]. foto = Dateiname im Ordner preise/.",
+ "eintraege": [
+  {
+   "name": "Lacoste Pullover gestreift",
+   "ek": 20,
+   "vk": [
+    40,
+    50
+   ],
+   "saison": "winter",
+   "foto": "lacoste-streifen.jpg",
+   "notiz": "Streifen, z. B. schwarz/weiß oder navy/weiß"
+  },
+  {
+   "name": "Adidas Firebird Trainingsjacke",
+   "ek": 15,
+   "vk": [
+    35,
+    45
+   ],
+   "saison": "winter",
+   "foto": "firebird.jpg"
+  },
+  {
+   "name": "Lacoste Zipper (Kapuzen-Sweatjacke)",
+   "ek": 20,
+   "vk": [
+    40,
+    45
+   ],
+   "saison": "winter",
+   "foto": "lacoste-zipper.jpg"
+  },
+  {
+   "name": "Lacoste Steppjacke",
+   "ek": 40,
+   "vk": [
+    80,
+    100
+   ],
+   "saison": "winter",
+   "foto": "lacoste-stepp.jpg"
+  },
+  {
+   "name": "Ralph Lauren Zipper (Kapuzen-Sweatjacke)",
+   "ek": 22,
+   "vk": [
+    40,
+    50
+   ],
+   "saison": "winter",
+   "foto": "rl-zipper.jpg"
+  },
+  {
+   "name": "Ralph Lauren Sweater",
+   "ek": 22,
+   "vk": [
+    40,
+    45
+   ],
+   "saison": "winter",
+   "foto": "rl-sweater.jpg"
+  },
+  {
+   "name": "Ralph Lauren Quarter-Zip",
+   "ek": 25,
+   "vk": [
+    40,
+    50
+   ],
+   "saison": "winter",
+   "foto": "rl-quarterzip.jpg"
+  },
+  {
+   "name": "Ralph Lauren Strickpullover",
+   "ek": 22,
+   "vk": [
+    40,
+    50
+   ],
+   "saison": "winter",
+   "foto": "rl-strick.jpg"
+  },
+  {
+   "name": "Ralph Lauren Polo Bear Strickpullover",
+   "ek": 35,
+   "vk": [
+    60,
+    70
+   ],
+   "saison": "winter",
+   "foto": "rl-bear.jpg",
+   "notiz": "Gestrickt, mit dem Polo-Bären drauf"
+  },
+  {
+   "name": "Ralph Lauren Steppjacke",
+   "ek": 45,
+   "vk": [
+    90,
+    110
+   ],
+   "saison": "winter",
+   "foto": "rl-stepp.jpg",
+   "notiz": "Max. EK 40–45 €"
+  },
+  {
+   "name": "Ralph Lauren Pufferjacke (shiny)",
+   "ek": 60,
+   "vk": [
+    140,
+    200
+   ],
+   "saison": "winter",
+   "foto": "rl-puffer.jpg",
+   "notiz": "Die glänzende Daunenjacke"
+  },
+  {
+   "name": "Fred Perry Sweater",
+   "ek": 20,
+   "vk": [
+    40,
+    45
+   ],
+   "saison": "winter",
+   "foto": "fp-sweat.jpg"
+  },
+  {
+   "name": "Fred Perry Quarter-Zip",
+   "ek": 22,
+   "vk": [
+    40,
+    50
+   ],
+   "saison": "winter",
+   "foto": "fp-halfzip.jpg"
+  },
+  {
+   "name": "Blauer USA Steppjacke",
+   "ek": 45,
+   "vk": [
+    80,
+    120
+   ],
+   "saison": "winter",
+   "foto": "blauer.jpg"
+  },
+  {
+   "name": "Moncler Weste",
+   "ek": 120,
+   "vk": [
+    200,
+    260
+   ],
+   "saison": "winter",
+   "foto": "moncler-weste.jpg"
+  },
+  {
+   "name": "Moncler Cardigan",
+   "ek": 140,
+   "vk": [
+    250,
+    300
+   ],
+   "saison": "winter",
+   "foto": "moncler-cardigan.jpg",
+   "notiz": "Strickjacke mit Daunen-Front"
+  },
+  {
+   "name": "Ralph Lauren Polo mit besonderer Stickerei",
+   "ek": 15,
+   "vk": [
+    22,
+    30
+   ],
+   "saison": "sommer",
+   "foto": "rl-polo-stick.jpg",
+   "notiz": "z. B. Jubiläum, Big Pony, Nummer"
+  },
+  {
+   "name": "Ralph Lauren Polo normal",
+   "ek": 15,
+   "vk": [
+    22,
+    28
+   ],
+   "saison": "sommer",
+   "foto": "rl-polo.jpg",
+   "notiz": "Gute Farben: Blau, Schwarz, Weiß. Max. EK 12–15 €"
+  },
+  {
+   "name": "Fred Perry kurze Hose",
+   "ek": 20,
+   "vk": [
+    35,
+    45
+   ],
+   "saison": "sommer",
+   "foto": "fp-short.jpg"
+  },
+  {
+   "name": "Ralph Lauren kurze Hose",
+   "ek": 20,
+   "vk": [
+    38,
+    45
+   ],
+   "saison": "sommer",
+   "foto": "rl-short.jpg"
+  },
+  {
+   "name": "Ralph Lauren Longsleeve",
+   "ek": 15,
+   "vk": [
+    30,
+    35
+   ],
+   "saison": "sommer",
+   "foto": "rl-longsleeve.jpg"
+  },
+  {
+   "name": "Fred Perry T-Shirt",
+   "ek": 12,
+   "vk": [
+    20,
+    25
+   ],
+   "saison": "sommer",
+   "foto": "fp-tee.jpg"
+  },
+  {
+   "name": "Fred Perry Polo",
+   "ek": 15,
+   "vk": [
+    20,
+    27
+   ],
+   "saison": "sommer",
+   "foto": "fp-polo.jpg"
+  },
+  {
+   "name": "Stone Island Polo",
+   "ek": 20,
+   "vk": [
+    40,
+    45
+   ],
+   "saison": "sommer",
+   "foto": "stone-polo.jpg",
+   "notiz": "Max. EK 18–20 €"
+  },
+  {
+   "name": "Burberry Polo",
+   "ek": 25,
+   "vk": [
+    45,
+    60
+   ],
+   "saison": "sommer",
+   "foto": "burberry-polo.jpg"
+  },
+  {
+   "name": "Moncler Polo",
+   "ek": 27,
+   "vk": [
+    50,
+    70
+   ],
+   "saison": "sommer",
+   "foto": "moncler-polo.jpg"
+  }
+ ]
 }
