@@ -191,6 +191,19 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
 .edit .res2 b{font-size:22px;font-variant-numeric:tabular-nums}
 .edit .acts{display:grid;grid-template-columns:auto 1fr;gap:8px}
 .edit .delb.arm{border-color:var(--danger);color:var(--danger)}
+/* Einkaufspreis-Karte während die KI arbeitet */
+.ekpop{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:calc(100% - 24px);max-width:520px;z-index:65;background:var(--surface);border:1px solid rgba(60,255,143,.45);border-radius:18px;padding:14px;display:grid;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:ekin .25s ease-out}
+@keyframes ekin{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.ekpop .hd{display:flex;align-items:center;gap:8px}
+.ekpop .hd b{flex:1;font-size:16px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ekpop .nrb{font-size:12px;font-weight:800;color:var(--accent-ink);background:var(--accent);border-radius:8px;padding:3px 8px;flex:none}
+.ekpop .x{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-size:18px;line-height:1}
+.ekpop .sub{font-size:13px;color:var(--muted);margin-top:-4px}
+.ekpop .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.ekpop input{font:inherit;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;text-align:right}
+.ekpop input:focus{outline:none;border-color:var(--accent)}
+.ekpop .row button{min-height:48px;padding:0 18px}
+.ekpop .later{background:none;border:0;color:var(--muted);font-size:13px;min-height:30px;padding:0;justify-self:center;text-decoration:underline}
 .buchlink{display:flex;align-items:center;gap:10px;background:rgba(60,255,143,.08);border:1px solid rgba(60,255,143,.35);border-radius:14px;padding:10px 14px;font-size:14px}
 .buchlink button{margin-left:auto;min-height:38px;padding:6px 12px;font-size:13px;flex:none}
 /* Mehrere Teile */
@@ -888,6 +901,37 @@ async function tryShare() {
 function setProgress(text, frac) { $('busy').hidden = !text; if (text) { $('busyText').textContent = text; $('meterBar').style.width = Math.round((frac || 0) * 100) + '%'; } }
 function busy(text, frac) { if (text && go.running) { $('busy').hidden = false; $('busyText').textContent = (go.prefix || '') + text; if (frac != null) $('meterBar').style.width = Math.round(frac * 100) + '%'; } }
 function notice(msg) { $('notice').hidden = !msg; $('notice').textContent = msg || ''; }
+// Kleine Karte unten: Einkaufspreis eintragen, während die KI arbeitet (X oder „Später“ schließt, nachtragen geht in der Buchhaltung)
+function ekAsk(list) {
+  document.querySelector('.ekpop')?.remove();
+  if (!window.RSBuch) return;
+  const todo = list.filter(b => { const it = window.RSBuch.get(b.id); return it && it.ek == null; });
+  if (!todo.length) return;
+  const el = document.createElement('div'); el.className = 'ekpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Einkaufspreis eintragen');
+  document.body.appendChild(el); let i = 0;
+  const close = () => { el.remove(); };
+  const show = () => {
+    while (i < todo.length && !window.RSBuch.get(todo[i].id)) i++;
+    if (i >= todo.length) return close();
+    const it = window.RSBuch.get(todo[i].id), more = todo.length > 1 ? ` · Teil ${i + 1} von ${todo.length}` : '';
+    const nm = it.name && it.name !== 'Neues Teil' ? it.name : 'Neues Teil';
+    el.innerHTML = `<div class="hd"><span class="nrb">Nr. ${it.nrTxt}</span><b></b><button type="button" class="x" aria-label="Schließen">✕</button></div>
+      <div class="sub">Was hast du dafür bezahlt? Wird gleich in der Buchhaltung gespeichert${more}.</div>
+      <div class="row"><label class="field" style="margin:0">Einkaufspreis €<input inputmode="decimal" enterkeyhint="done" placeholder="0,00" autocomplete="off"></label><button type="button" class="primary sv">Speichern</button></div>
+      <button type="button" class="later">Später eintragen</button>`;
+    el.querySelector('.hd b').textContent = nm;
+    const inp = el.querySelector('input'), sv = () => {
+      if (!inp.value.trim()) { inp.focus(); return; }
+      if (!window.RSBuch.setEk(it.id, inp.value)) { inp.style.borderColor = 'var(--danger)'; toast('Bitte einen Preis eingeben, z. B. 12,50'); return; }
+      toast(`Einkauf ${inp.value.trim().replace('.', ',')} € bei Nr. ${it.nrTxt} gespeichert`); i++; show();
+    };
+    el.querySelector('.sv').onclick = sv;
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sv(); } });
+    el.querySelector('.x').onclick = close;
+    el.querySelector('.later').onclick = () => { i++; show(); };
+  };
+  show();
+}
 async function go() {
   if (!st.photos.length && !st.queue.length) return;
   go.running = true; makeText.retried = false;
@@ -899,6 +943,9 @@ async function go() {
   const teile = [...st.queue, ...(st.photos.length ? [st.cur] : [])], T = teile.length;
   const notes = new Set(), n = teile.reduce((a, t) => a + t.photos.length, 0), steps = n * (st.person ? 2 : 1); let step = 0;
   st.teile = []; st.shown = -1; $('teilNav').hidden = true;
+  // Alle Teile bekommen sofort ihre Artikelnummer, damit man währenddessen den Einkaufspreis eintragen kann
+  for (const t of teile) if (!t.buch || !window.RSBuch?.exists(t.buch.id)) t.buch = window.RSBuch ? window.RSBuch.add(t.infos ? t.infos.split(',')[0].trim().slice(0, 60) : 'Neues Teil') : null;
+  ekAsk(teile.map(t => t.buch).filter(Boolean));
   try {
    for (const [ti, t] of teile.entries()) {
     // Teil bekommt eine feste Artikelnummer in der Buchhaltung (bleibt beim erneuten Erstellen gleich)
@@ -1305,7 +1352,7 @@ function init() {
     $('drop').scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   let armed = 0;
-  $('btnNew').onclick = () => {
+  $('btnNew').onclick = () => { document.querySelector('.ekpop')?.remove();
     if (Date.now() - armed > 3000) { armed = Date.now(); $('btnNew').textContent = 'Sicher?'; setTimeout(() => $('btnNew').textContent = 'Neu', 3000); return; }
     st.photos = []; st.queue = []; st.cur = { photos: [] }; (st.teile.length ? st.teile.flatMap(t => t.results) : st.results).forEach(r => URL.revokeObjectURL(r.url)); st.teile = []; st.shown = -1; st.textPhotos = null; st.nrTxt = ''; $('teilNav').hidden = true; $('buchLink').hidden = true; st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true; $('textBox').hidden = true; $('infos').value = ''; notice(''); armed = 0; $('btnNew').textContent = 'Neu'; renderThumbs(); scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1502,6 +1549,8 @@ window.RSBuch = {
   add(name, ek) { const it = addItem(name || 'Neues Teil', true); if (ek != null) { it.ek = ek; save(); } if (!$('paneBuch').hidden) render(); return { id: it.id, nr: it.nr, nrTxt: nrTxt(it.nr) }; },
   rename(id, name) { const it = byId(id); if (it && it.auto !== false && name) { it.name = name; save(); if (!$('paneBuch').hidden) render(); } },
   exists: id => !!byId(id),
+  get(id) { const it = byId(id); return it ? { id: it.id, nr: it.nr, nrTxt: nrTxt(it.nr), name: it.name, ek: it.ek } : null; },
+  setEk(id, txt) { const it = byId(id), v = parse(txt); if (!it || v == null || v < 0) return false; it.ek = v; save(); if (!$('paneBuch').hidden) render(); return true; },
   open(id) { showTab('buch'); filter = 'all'; $('bSearch').value = ''; render(); scrollTo({ top: 0 }); if (byId(id)) openEdit(id); }
 };
 
