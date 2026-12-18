@@ -124,7 +124,17 @@ details[open] summary::after{content:"–"}
 summary .count{color:var(--muted);font-weight:600;font-size:13px;margin-left:auto}
 .body{padding:0 16px 16px;display:grid;gap:12px}
 a{color:var(--accent)}
-.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--raise);border:1px solid var(--line);color:var(--fg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;max-width:min(92vw,480px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;background:var(--raise);border:1px solid var(--line);color:var(--fg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;max-width:min(92vw,480px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.viewer{position:fixed;inset:0;z-index:70;background:#050606;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.viewer[hidden]{display:none}
+.viewer .vhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.viewer .vhead b{flex:1;font-size:15px}
+.viewer .vhead button{min-height:38px;padding:4px 14px}
+.viewer .vhint{color:var(--muted);font-size:13px;margin:0 0 10px}
+.viewer .vlist{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;gap:8px;align-content:start}
+.viewer .vlist .lbl{font-size:12px;font-weight:800;color:var(--muted);margin-top:6px}
+.viewer .vlist img{width:100%;height:auto;border-radius:10px;display:block;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+.viewer .primary{margin-top:10px}
 .toast.err{border-color:var(--danger);color:var(--danger)}
 @media (min-width:640px){.results{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
@@ -409,6 +419,12 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
     <div id="sFeed" style="display:grid;gap:10px"></div>
     <details id="sMore" hidden><summary>Verbindung ändern</summary><div class="body"><button type="button" id="sEdit">Adresse/Passwort ändern</button></div></details>
   </div>
+</div>
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vTitle" hidden>
+  <div class="vhead"><b id="vTitle">Fotos</b><button type="button" id="vClose">Schließen</button></div>
+  <p class="vhint" id="vHint"></p>
+  <div class="vlist" id="vList"></div>
+  <button type="button" class="primary" id="vSaveAll">Alle in Fotos sichern</button>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script>
@@ -887,16 +903,44 @@ function unsharp(c, amount) {
 
 
 const isPhone = matchMedia('(pointer:coarse)').matches;
-function canShare(items) { try { return isPhone && navigator.canShare && navigator.canShare({ files: items.map(i => new File([i.blob], i.name, { type: i.blob.type })) }); } catch { return false; } }
-async function share(items) {
-  try { await navigator.share({ files: items.map(i => new File([i.blob], i.name, { type: i.blob.type })) }); return true; }
-  catch (e) { return e?.name === 'AbortError' ? false : null; }
+// Speichern in Fotos wie in der Slide-App: Teilen-Menü mit fertigen Dateien → „Bild sichern“ / „X Bilder sichern“.
+// Wichtig fürs iPhone: navigator.share muss direkt im Tipp laufen (kein await davor), deshalb liegen die Dateien
+// schon fertig in item.file. Geht das Menü nicht, kommt die Vollbild-Ansicht: Bild lange drücken → „Zu Fotos hinzufügen“.
+const fileOf = i => i.file || (i.file = new File([i.blob], i.name, { type: i.blob.type }));
+function canShare(items) { try { return isPhone && !!navigator.share && !!navigator.canShare && navigator.canShare({ files: items.map(fileOf) }); } catch { return false; } }
+function share(items) {
+  try { return navigator.share({ files: items.map(fileOf) }).then(() => true, e => e?.name === 'AbortError' ? false : null); }
+  catch { return Promise.resolve(null); }
 }
 function download(item) { const a = document.createElement('a'); a.href = item.url; a.download = item.name; document.body.appendChild(a); a.click(); a.remove(); }
-async function saveOne(item) {
-  if (canShare([item])) { const r = await share([item]); if (r !== null) return r; }
-  download(item); return true;
+function saveOne(item) {
+  if (canShare([item])) return share([item]).then(r => { if (r === null) fallbackSave([item]); return r !== false; });
+  fallbackSave([item]); return Promise.resolve(true);
 }
+function fallbackSave(items) {
+  if (isPhone && items[0]?.blob?.type?.startsWith('image/')) { openViewer(items, 0, true); return; }
+  items.forEach((it, k) => setTimeout(() => download(it), k * 400));
+}
+const blobData = b => new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b); });
+let viewerItems = [];
+async function openViewer(items, focus = 0, failed = false) {
+  viewerItems = items; const v = $('viewer'), list = $('vList'); list.replaceChildren();
+  $('vTitle').textContent = items.length === 1 ? (items[0].label || 'Foto') : 'Alle ' + items.length + ' Fotos';
+  $('vSaveAll').textContent = items.length === 1 ? 'In Fotos sichern' : 'Alle ' + items.length + ' in Fotos sichern';
+  $('vSaveAll').hidden = failed || !canShare(items);
+  $('vHint').textContent = 'Bild lange drücken und „Zu Fotos hinzufügen“ bzw. „Bild speichern“ wählen.' + ($('vSaveAll').hidden ? '' : ' Oder unten alle auf einmal sichern.');
+  v.hidden = false; document.body.style.overflow = 'hidden';
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i], img = document.createElement('img'); img.alt = it.label || 'Foto ' + (i + 1);
+    // Datenbild statt blob:-Adresse, damit „Zu Fotos hinzufügen“ beim langen Drücken überall erscheint
+    img.src = it.data || (it.data = await blobData(it.blob));
+    if (viewerItems !== items) return;
+    if (items.length > 1) { const l = document.createElement('div'); l.className = 'lbl'; l.textContent = 'Bild ' + (i + 1) + ' von ' + items.length + (it.label ? ' · ' + it.label : ''); list.append(l); }
+    list.append(img);
+    if (i === focus) requestAnimationFrame(() => img.scrollIntoView({ block: 'start' }));
+  }
+}
+function closeViewer() { $('viewer').hidden = true; document.body.style.overflow = ''; $('vList').replaceChildren(); viewerItems = []; }
 
 const visible = () => document.hidden ? new Promise(ok => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); }) : Promise.resolve();
 const TEXT_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
@@ -1038,10 +1082,11 @@ async function prepTryon(p) {
 }
 async function tryShare() {
   const btn = $('tryShare');
-  try { await navigator.clipboard.writeText(appPrompt); } catch {}
+  try { navigator.clipboard.writeText(appPrompt).catch(() => {}); } catch {}
   const files = st.tryFiles || [];
   if (isPhone && navigator.canShare && navigator.canShare({ files })) {
     try { await navigator.share({ files }); toast('Anweisung ist kopiert. Jetzt Gemini öffnen.'); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    openViewer(files.map((f, i) => ({ blob: f, name: f.name, label: i ? 'Kleidungsstück' : 'Person' })), 0); return;
   }
   files.forEach(f => download({ url: URL.createObjectURL(f), name: f.name }));
   btn.textContent = 'Kopiert und gespeichert ✓'; setTimeout(() => btn.textContent = '1. Bilder sichern und Anweisung kopieren', 2000);
@@ -1183,18 +1228,18 @@ function handleGemErr(e, notes) {
 }
 async function addResult(c, name, label) {
   const blob = await toBlob(c, 'image/jpeg', .93), item = { blob, name: (st.nrTxt ? 'Nr' + st.nrTxt + '_' : 'vinted_') + String(st.results.length + 1).padStart(2, '0') + '_' + name.replace(/[^\w-]+/g, '_').slice(0, 40) + '.jpg', url: URL.createObjectURL(blob), label };
-  st.results.push(item);
+  fileOf(item); st.results.push(item);
   const f = document.createElement('figure'); f.className = 'res';
-  const im = document.createElement('img'); im.src = item.url; im.alt = label;
+  const im = document.createElement('img'); im.src = item.url; im.alt = label; im.onclick = () => openViewer(st.results, Math.max(0, st.results.indexOf(item)));
   const t = document.createElement('span'); t.className = 'tag'; t.textContent = label;
   const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Sichern'; b.onclick = () => saveOne(item);
   f.append(im, t, b); $('results').appendChild(f); $('resultsBox').hidden = false;
 }
-async function saveAll() {
-  const items = st.results; if (!items.length) return;
-  if (canShare(items)) { const r = await share(items); if (r !== null) return; }
-  for (const it of items) { download(it); await new Promise(r => setTimeout(r, 400)); }
-  toast(items.length + ' Fotos gespeichert.');
+function saveAll(items = st.results) {
+  if (!items.length) return;
+  if (canShare(items)) { toast('Im Menü auf „' + (items.length === 1 ? 'Bild' : items.length + ' Bilder') + ' sichern“ tippen.'); share(items).then(r => { if (r === true) toast('In Fotos gesichert ✓'); else if (r === null) fallbackSave(items); }); return; }
+  fallbackSave(items);
+  if (!isPhone) toast(items.length + ' Fotos gespeichert.');
 }
 
 /* ---------- Anzeigentext ---------- */
@@ -1497,7 +1542,7 @@ function buildLooks() {
 }
 
 function init() {
-  if (location.hash === '#debug') window.RS = { aiMask, maskHQ, refineEdges, scaledCanvas, loadImg, canvas, upscale4, to4kHD, to4k };
+  if (location.hash === '#debug') window.RS = { addResult, aiMask, maskHQ, refineEdges, scaledCanvas, loadImg, canvas, upscale4, to4kHD, to4k };
   buildLooks();
   $('upPhotos').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
   const drop = $('drop');
@@ -1507,7 +1552,9 @@ function init() {
   try { st.ownUrl = localStorage.getItem('rs-model') || null; } catch {}
   document.querySelectorAll('.gseg:not(.pseg) button').forEach(b => b.onclick = () => { st.gender = b.dataset.g; showPerson(); });
   showPerson();
-  $('go').onclick = go; $('saveAll').onclick = saveAll;
+  $('go').onclick = go; $('saveAll').onclick = () => saveAll(st.results);
+  $('vClose').onclick = closeViewer; $('vSaveAll').onclick = () => saveAll(viewerItems);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('viewer').hidden) closeViewer(); });
   $('buchLinkBtn').onclick = () => { const t = st.teile[st.shown]; if (t?.buch) window.RSBuch.open(t.buch.id); };
   $('btnNext').onclick = () => {
     if (!st.photos.length) return;
