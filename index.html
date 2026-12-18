@@ -971,14 +971,23 @@ async function geminiJSON(prompt, images) {
   const models = [...new Set([good, 'gemini-flash-latest', ...(await liveModels('text')).slice(0, 4), ...TEXT_MODELS].filter(Boolean))];
   for (const model of models) {
     let r;
-    const body = JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.7 } });
+    // Neue Gemini-Modelle „denken“ standardmäßig lange nach: für die Anzeige reicht wenig Nachdenken, das macht es viel schneller
+    const think = /gemini-2\.5/.test(model) ? (/lite/.test(model) ? null : { thinkingBudget: 0 }) : { thinkingLevel: 'low' };
+    const mk = th => JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.7, ...(th ? { thinkingConfig: th } : {}) } });
+    let body = mk(think), j, msg;
+    for (let tries = 0; tries < 2; tries++) {
     // iPhone bricht Anfragen ab, wenn man kurz in eine andere App wechselt: dann warten bis die Seite wieder offen ist und nochmal senden
     for (let a = 0; ; a++) {
       await visible();
-      try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body }); break; }
-      catch (e) { console.warn('Gemini Netz', a, e); if (a >= 3) throw { code: 'net', message: 'Keine Verbindung zu Google (' + (e?.message || e) + ').' }; await new Promise(ok => setTimeout(ok, 1500 * (a + 1))); }
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 60000);
+      try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: ac.signal }); clearTimeout(to); break; }
+      catch (e) { clearTimeout(to); console.warn('Gemini Netz', a, e); if (a >= 3) throw { code: 'net', message: 'Keine Verbindung zu Google (' + (e?.message || e) + ').' }; await new Promise(ok => setTimeout(ok, 1500 * (a + 1))); }
     }
-    const j = await r.json().catch(() => ({})), msg = j.error?.message || '';
+    j = await r.json().catch(() => ({})); msg = j.error?.message || '';
+    // Modell kennt die Denk-Einstellung nicht: einmal ohne versuchen
+    if (r.status === 400 && /think/i.test(msg) && think) { body = mk(null); continue; }
+    break;
+    }
     if (/API key|API_KEY/i.test(msg) || r.status === 401 || (r.status === 403 && !/region|location|country/i.test(msg))) throw { code: 'badkey', message: msg };
     if (!r.ok) { if (r.status === 404 && good === model) try { localStorage.removeItem('rs-text-model'); } catch {} errs.push({ code: r.status === 429 ? 'quota' : 'api', message: `${model}: ${r.status} ${msg.slice(0, 140)}` }); continue; }
     const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''), x = t.indexOf('{'), z = t.lastIndexOf('}');
@@ -1147,6 +1156,7 @@ async function go() {
     if (!t.buch || !window.RSBuch?.exists(t.buch.id)) t.buch = window.RSBuch ? window.RSBuch.add(t.infos ? t.infos.split(',')[0].trim().slice(0, 60) : 'Neues Teil') : null;
     st.nrTxt = t.buch?.nrTxt || ''; st.textPhotos = t.photos; $('infos').value = t.infos || '';
     st.results = []; $('results').innerHTML = ''; $('textBox').hidden = true;
+    const tjob = textJob(t.photos, t.infos || '');
     const tn = t.photos.length, dref = await classifyTeil(t.photos);
     for (const [i, p] of t.photos.entries()) {
       go.prefix = (T > 1 ? `Teil ${ti + 1}/${T}` : '') + (tn > 1 ? `${T > 1 ? ', ' : ''}Foto ${i + 1}/${tn}` : '') + (T > 1 || tn > 1 ? ': ' : '');
@@ -1193,7 +1203,7 @@ async function go() {
     if (t.buch && !t.picSet && st.results[0]) { t.picSet = true; window.RSBuch.pic(t.buch.id, st.results[0].blob).catch(() => {}); }
     go.prefix = T > 1 ? `Teil ${ti + 1}/${T}: ` : '';
     setProgress(go.prefix + 'Schreibe Anzeigentext…', Math.min(.98, step / steps));
-    await makeText();
+    await makeText(tjob);
     t.results = st.results; t.nodes = [...$('results').children]; t.text = snapText(); st.teile.push(t); st.shown = st.teile.length - 1;
     if (t.buch) window.RSBuch.rename(t.buch.id, cleanTitle(t.text.title));
    }
@@ -1392,33 +1402,37 @@ function fromFacts(F, infos) {
   const tags = [F.marke, F.linie, F.art, F.farbe, ...tagCombos(F), ...(F.stil || []), F.geschlecht === 'Damen' ? 'damenmode' : F.geschlecht === 'Herren' ? 'herrenmode' : 'unisex', vint && 'vintage', vint && 'vintagestyle', 'vintagekleidung', 'secondhand', 'preloved', 'vinted', 'fashion', 'outfit', 'ootd', 'streetwear', 'cleanfit', 'oldmoney'].filter(Boolean);
   return { titel, beschreibung: L.join('\n').replace(/\n{3,}/g, '\n\n'), hashtags: tags, fakten: F };
 }
-async function makeText() {
-  const infos = $('infos').value.trim();
-  let r = null, why = '', facts0 = null;
+// Text läuft schon los, während die Fotos entstehen (spart die ganze Wartezeit am Ende)
+function textJob(photos, infos) {
+  const job = { stage: '' };
+  job.p = textWork(photos, (infos || '').trim(), job);
+  return job;
+}
+async function makeText(job) {
+  if (!job) { setProgress('KI erkennt Marke, Größe und Zustand…', .9); job = textJob(st.textPhotos || st.photos, $('infos').value); }
+  const { r: r0, why: why0, facts0, err } = await job.p, infos = job.infos;
+  let r = r0, why = why0;
+  if (err?.code === 'net' && !facts0 && !makeText.retried) { makeText.retried = true; let done = false; const once = () => { if (done || document.hidden) return; done = true; document.removeEventListener('visibilitychange', once); $('btnRetext').click(); }; document.addEventListener('visibilitychange', once); setTimeout(once, 4000); }
+  if (!r || !r.titel) {
+    if (!why) why = getKey('gemini') ? 'Gemini hat keinen Text geliefert.' : 'Kein Gemini-Key eingetragen.';
+    r = fromInfos(infos, facts0);
+  }
+  applyText(r, why);
+}
+async function textWork(photos, infos, job) {
+  job.infos = infos;
+  let r = null, why = '', facts0 = null, err = null;
   if (getKey('gemini')) {
     try {
       // Fotos in hoher Auflösung, damit Etiketten (Marke, Größe, Material) lesbar sind
-      const images = await Promise.all((st.textPhotos || st.photos).slice(0, 5).map(p => toBlob(scaledCanvas(p.img, 1400), 'image/jpeg', .86)));
-      // 1) KI 1 analysiert: nur Fakten, jeweils mit Beleg
-      setProgress('KI erkennt Marke, Größe und Zustand…', .9);
+      const images = await Promise.all(photos.slice(0, 5).map(p => toBlob(scaledCanvas(p.img, 1400), 'image/jpeg', .86)));
+      // 1) KI analysiert und prüft sich selbst: nur Fakten, jeweils mit Beleg
       const facts = facts0 = await geminiJSON(`Du bist Experte für Second-Hand-Mode. Analysiere ALLE Fotos genau, auch Etiketten (Kragen, Innennaht, Pflegeetikett), Logos, Knöpfe, Reißverschlüsse.
 Infos vom Verkäufer (haben Vorrang): ${infos || '(keine)'}
-Gib NUR Fakten zurück, jeweils mit Beleg wo du es siehst. Unklares = null, nie raten.
+Gib NUR Fakten zurück, jeweils mit Beleg wo du es siehst. Unklares = null, nie raten. Sei streng: Marke und Größe nur, wenn Logo/Etikett eindeutig zu sehen ist (oder der Verkäufer es nennt), sonst null. Prüfe jede Angabe am Ende noch einmal an den Fotos.
 JSON: {"art":"z. B. Pufferjacke","marke":null|"…","marke_beleg":"z. B. Flag-Logo auf der Brust","linie":null|"z. B. Tommy Jeans","groesse":null|"…","groesse_beleg":"z. B. Etikett im Kragen","material":null|"…","material_beleg":"…","farbe":"…","muster":null|"…","schnitt":null|"oversized/cropped/regular/boxy…","geschlecht":"Herren|Damen|Unisex","zustand":"Neu mit Etikett|Neu ohne Etikett|Sehr gut|Gut|Zufriedenstellend","zustand_beleg":"…","maengel":["nur sichtbare oder genannte"],"aera":null|"z. B. 90er, Y2K, 2010er","stil":["passende Szenen, z. B. vintage, oldmoney, streetwear, gorpcore, y2k"],"besonderheiten":["z. B. rotes Futter, abnehmbare Kapuze"]}`, images);
-      // 2) KI 2 prüft die Analyse gegen die Fotos (zweite Meinung), korrigiert oder streicht Unsicheres
-      setProgress('Zweite KI prüft die Angaben…', .94);
-      let checked = facts;
-      try {
-        checked = await geminiJSON(`Du bist ein strenger Prüfer. Eine andere KI hat diese Angaben zu dem Kleidungsstück auf den Fotos gemacht:
-${JSON.stringify(facts)}
-Infos vom Verkäufer (immer richtig): ${infos || '(keine)'}
-Prüfe JEDE Angabe selbst an den Fotos. Ist eine Marke oder Größe nicht eindeutig sichtbar (Logo/Etikett), setze sie auf null. Korrigiere falsche Angaben. Ergänze Fehlendes nur, wenn es klar sichtbar ist.
-Antworte NUR mit dem korrigierten JSON im selben Format und zusätzlich "korrekturen":["kurz, was du geändert hast"].`, images);
-        if (!checked || !checked.art) checked = facts;
-        facts0 = checked;
-      } catch (e) { console.warn('Prüfer', e); }
-      // 3) KI schreibt aus den geprüften Fakten die Anzeige
-      setProgress('Schreibe Titel, Beschreibung und Hashtags…', .97);
+      const checked = facts;
+      // 2) KI schreibt aus den Fakten die Anzeige (nur Text, ohne Fotos: schnell)
       r = await geminiJSON(`Du bist Profi-Reseller auf Vinted (Deutschland). Schreibe eine Anzeige NUR aus diesen geprüften Fakten (nichts dazuerfinden):
 ${JSON.stringify(checked)}
 Infos vom Verkäufer: ${infos || '(keine)'}
@@ -1434,29 +1448,28 @@ Leerzeile
 "📦 Schneller & sicherer Versand"
 "🤝 Bundle-Rabatt bei mehreren Teilen"
 "❌ Keine Rückgabe/Rücknahme"
-Hashtags: 90 bis 120 Stück, klein, ohne #, ohne Leerzeichen, alle passend zu GENAU diesem Teil und seinem Look, damit der Algorithmus es pusht: Marke in allen Varianten (z. B. tommyhilfiger tommy tommyjeans hilfiger), Art auf Deutsch und Englisch mit Varianten (pufferjacke pufferjacket puffer daunenjacke winterjacke jacke jacket), Farbe deutsch/englisch, Material, Schnitt, Ära (90s 2000s y2k), alle passenden Stil-/Szene-Tags (vintage vintage90s retro oldmoney streetwear gorpcore pashanim cleanfit oversized techwear outdoor skater…), Geschlecht (herrenmode damenmode), Kombinationen (z. B. vintagejacke tommyhilfigerjacke vintagepuffer), Anlass/Saison (winteroutfit), plus vintagekleidung secondhand preloved vinted vintedde. Keine unpassenden Tags.
+Hashtags: 60 bis 80 Stück, klein, ohne #, ohne Leerzeichen, alle passend zu GENAU diesem Teil und seinem Look, damit der Algorithmus es pusht: Marke in allen Varianten (z. B. tommyhilfiger tommy tommyjeans hilfiger), Art auf Deutsch und Englisch mit Varianten (pufferjacke pufferjacket puffer daunenjacke winterjacke jacke jacket), Farbe deutsch/englisch, Material, Schnitt, Ära (90s 2000s y2k), alle passenden Stil-/Szene-Tags (vintage vintage90s retro oldmoney streetwear gorpcore pashanim cleanfit oversized techwear outdoor skater…), Geschlecht (herrenmode damenmode), Kombinationen (z. B. vintagejacke tommyhilfigerjacke vintagepuffer), Anlass/Saison (winteroutfit), plus vintagekleidung secondhand preloved vinted vintedde. Keine unpassenden Tags.
 JSON: {"titel":"…","beschreibung":"… mit \\n","hashtags":["…"],"kategorie":"Vinted-Kategorie","preis":{"min":Zahl,"max":Zahl}}`);
       r = normText(r); r.fakten = checked;
       if (!r.titel) r = infos ? fromInfos(infos, checked) : fromFacts(checked, infos);
     } catch (e) {
-      console.warn('Text', e);
+      console.warn('Text', e); err = e;
       why = e?.code === 'badkey' ? 'Der Gemini-Key wird von Google abgelehnt. Bitte in den Einstellungen neu einfügen (aistudio.google.com/apikey).'
         : e?.code === 'quota' ? 'Gemini-Gratislimit für heute erreicht oder zu viele Anfragen auf einmal. In einer Minute nochmal versuchen.'
         : e?.code === 'net' ? 'Verbindung zu Gemini abgebrochen. Ich versuche es automatisch nochmal, sobald die App wieder offen ist, sonst „Text neu erkennen“ tippen.'
         : 'Gemini-Fehler: ' + (e?.message || 'unbekannt');
       if (facts0) { r = infos ? fromInfos(infos, facts0) : fromFacts(facts0, infos); why = ''; }
-      if (e?.code === 'net' && !facts0 && !makeText.retried) { makeText.retried = true; let done = false; const once = () => { if (done || document.hidden) return; done = true; document.removeEventListener('visibilitychange', once); $('btnRetext').click(); }; document.addEventListener('visibilitychange', once); setTimeout(once, 4000); }
     }
   }
-  if (!r || !r.titel) {
-    if (!why) why = getKey('gemini') ? 'Gemini hat keinen Text geliefert.' : 'Kein Gemini-Key eingetragen.';
-    r = fromInfos(infos, facts0);
-  }
+  return { r, why, facts0, err };
+}
+function applyText(r, why) {
+  const infos = $('infos').value.trim();
   $('textBox').hidden = false;
   if (r.beschreibung && !/rückgabe|rücknahme/i.test(r.beschreibung)) r.beschreibung = r.beschreibung.trimEnd() + '\n❌ Keine Rückgabe/Rücknahme';
   if (r.beschreibung) r.beschreibung = r.beschreibung.replace(/^.*📏.*$\n?/gm, '');
   $('oStatus').className = 'tstat ' + (why ? 'bad' : 'ok');
-  $('oStatus').textContent = why ? '⚠️ Nur Vorlage, nicht erkannt: ' + why : '✓ Von der KI erkannt und von einer zweiten KI geprüft';
+  $('oStatus').textContent = why ? '⚠️ Nur Vorlage, nicht erkannt: ' + why : '✓ Von der KI erkannt und geprüft';
   $('keyInline').hidden = !!getKey('gemini');
   $('oTitle').value = r.titel || ''; $('oDesc').value = r.beschreibung || '';
   const F = r.fakten || {};
