@@ -359,6 +359,7 @@ body.buch #btnNew,body.snipes #btnNew,body.preise #btnNew{display:none!important
     <label class="field"><textarea id="oDesc" rows="8" aria-label="Beschreibung"></textarea></label>
     <div class="ohead"><b>Hashtags</b><button type="button" class="copy" data-copy="h">Kopieren</button></div>
     <label class="field"><textarea id="oTags" rows="2" aria-label="Hashtags"></textarea></label>
+    <p class="note" id="oCount" aria-live="polite"></p>
     <p class="note" id="oInfo"></p>
     <div class="pair"><button type="button" data-copy="all">Alles kopieren</button><button type="button" id="btnTxt">Text sichern</button></div>
   </section>
@@ -1221,7 +1222,7 @@ function showTeil(k) {
   if (st.shown >= 0 && st.teile[st.shown] && st.teile[st.shown].text) st.teile[st.shown].text = snapText();
   const t = st.teile[k]; if (!t) return; st.shown = k;
   st.results = t.results; $('results').replaceChildren(...t.nodes); $('resultsBox').hidden = !t.nodes.length;
-  const x = t.text; $('oTitle').value = x.title; $('oDesc').value = x.desc; $('oTags').value = x.tags; $('oInfo').textContent = x.info; $('oStatus').className = x.sc; $('oStatus').textContent = x.st; $('keyInline').hidden = x.key; $('textBox').hidden = !x.shown;
+  const x = t.text; $('oTitle').value = x.title; $('oDesc').value = x.desc; $('oTags').value = x.tags; $('oInfo').textContent = x.info; $('oStatus').className = x.sc; $('oStatus').textContent = x.st; $('keyInline').hidden = x.key; $('textBox').hidden = !x.shown; fitTags();
   st.textPhotos = t.photos; st.nrTxt = t.buch?.nrTxt || '';
   const nav = $('teilNav'); nav.hidden = st.teile.length < 2; nav.innerHTML = '';
   st.teile.forEach((tt, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = (tt.buch ? 'Nr. ' + tt.buch.nrTxt : 'Teil ' + (i + 1)); b.setAttribute('aria-pressed', String(i === k)); b.onclick = () => showTeil(i); nav.appendChild(b); });
@@ -1438,7 +1439,7 @@ ${JSON.stringify(checked)}
 Infos vom Verkäufer: ${infos || '(keine)'}
 Wenn das Teil älter/retro ist (aera gesetzt oder stil enthält vintage/y2k), betone Vintage stark, sonst nicht übertreiben.
 Titel: clean, max. 60 Zeichen, ganz spezifisch zu diesem Teil: "Marke (Linie) Vintage/Stil Teil Farbe Besonderheit" (nur bekannte Teile, keine Größe) + 1 passendes Emoji am Ende.
-Beschreibung: attraktiv, clean, mit Emojis, OHNE Größe (steht bei Vinted schon), genau so aufgebaut:
+Beschreibung: höchstens 700 Zeichen, attraktiv, clean, mit Emojis, OHNE Größe (steht bei Vinted schon), genau so aufgebaut:
 "Hallo 👋 ich verkaufe hier meine/meinen [Marke + Teil kurz und knackig beschrieben, mit Vibe]."
 Leerzeile
 2–3 kurze Zeilen mit Emoji am Anfang zu Look, Details und Besonderheiten (z. B. "🔥 …", "💎 …", "🧥 …"), Mängel ehrlich als "⚠️ …" (nur wenn vorhanden)
@@ -1471,13 +1472,37 @@ function applyText(r, why) {
   $('oStatus').className = 'tstat ' + (why ? 'bad' : 'ok');
   $('oStatus').textContent = why ? '⚠️ Nur Vorlage, nicht erkannt: ' + why : '✓ Von der KI erkannt und geprüft';
   $('keyInline').hidden = !!getKey('gemini');
-  $('oTitle').value = r.titel || ''; $('oDesc').value = r.beschreibung || '';
+  $('oTitle').value = r.titel || ''; $('oDesc').value = shortDesc(r.beschreibung || '');
   const F = r.fakten || {};
   if (r.titel && r.titel.length > 70) r.titel = r.titel.slice(0, 68).replace(/\s+\S*$/, '') ;
   if (F.marke && r.hashtags && !r.hashtags.map(tagify).includes(tagify(F.marke))) r.hashtags.unshift(F.marke);
   r.hashtags = [...(r.hashtags || []), ...tagCombos(F), ...bigTags(infos, r.fakten)];
   $('oTags').value = [...new Set((r.hashtags || []).map(t => '#' + tagify(String(t))).filter(t => t.length > 2))].slice(0, 130).join(' ');
+  fitTags();
   $('oInfo').textContent = [F.marke && `Marke: ${F.marke}${F.marke_beleg ? ' (' + F.marke_beleg + ')' : ''}`, F.groesse ? `Größe: ${F.groesse}${F.groesse_beleg ? ' (' + F.groesse_beleg + ')' : ''}` : (r.fakten ? 'Größe nicht erkannt: fotografier das Etikett mit' : ''), F.korrekturen?.length && 'Prüf-KI: ' + F.korrekturen.join('; '), r.kategorie && 'Kategorie: ' + r.kategorie, r.preis && isFinite(r.preis.min) && `Preis-Idee: ${r.preis.min}–${r.preis.max} €`].filter(Boolean).join(' · ');
+}
+// Vinted erlaubt 2000 Zeichen: Titel + Beschreibung + Hashtags bleiben zusammen darunter, egal welcher Kopier-Knopf benutzt wird
+const MAX_TEXT = 2000;
+const fullText = () => `${$('oTitle').value}\n\n${$('oDesc').value}\n\n${$('oTags').value}`;
+function showCount() {
+  const n = fullText().length, el = $('oCount');
+  el.textContent = `${n} von ${MAX_TEXT} Zeichen (Titel, Beschreibung und Hashtags zusammen)` + (n > MAX_TEXT ? '. Zu lang, bitte die Beschreibung kürzen.' : '');
+  el.style.color = n > MAX_TEXT ? '#ff6b6b' : '';
+}
+// Hashtags weglassen, die nicht mehr reinpassen (die wichtigsten stehen vorne und bleiben)
+function fitTags() {
+  if (fullText().length > MAX_TEXT) {
+    let room = MAX_TEXT - (fullText().length - $('oTags').value.length); const keep = [];
+    for (const t of $('oTags').value.split(/\s+/).filter(Boolean)) { const n = t.length + (keep.length ? 1 : 0); if (n <= room) { keep.push(t); room -= n; } }
+    $('oTags').value = keep.join(' ');
+  }
+  showCount();
+}
+// Viel zu lange KI-Beschreibung vorne kürzen, der feste Schluss (Zustand, Versand, Keine Rückgabe) bleibt
+function shortDesc(d, max = 1200) {
+  if (d.length <= max) return d;
+  const i = d.search(/^.*Zustand: siehe Bilder/m), tail = i > 0 && d.length - i < max / 2 ? d.slice(i) : '❌ Keine Rückgabe/Rücknahme';
+  return d.slice(0, max - tail.length - 2).replace(/\s+\S*$/, '') + '…\n' + tail;
 }
 async function copy(text, btn) {
   try { await navigator.clipboard.writeText(text); }
@@ -1580,8 +1605,9 @@ function init() {
     if (Date.now() - armed > 3000) { armed = Date.now(); $('btnNew').textContent = 'Sicher?'; setTimeout(() => $('btnNew').textContent = 'Neu', 3000); return; }
     st.photos = []; st.queue = []; st.cur = { photos: [] }; (st.teile.length ? st.teile.flatMap(t => t.results) : st.results).forEach(r => URL.revokeObjectURL(r.url)); st.teile = []; st.shown = -1; st.textPhotos = null; st.nrTxt = ''; $('teilNav').hidden = true; $('buchLink').hidden = true; st.results = []; $('results').innerHTML = ''; $('resultsBox').hidden = true; $('textBox').hidden = true; $('infos').value = ''; notice(''); armed = 0; $('btnNew').textContent = 'Neu'; renderThumbs(); scrollTo({ top: 0, behavior: 'smooth' });
   };
-  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { const t = $('oTitle').value, d = $('oDesc').value, h = $('oTags').value; copy({ t, d, h, all: `${t}\n\n${d}\n\n${h}` }[b.dataset.copy], b); });
-  $('btnTxt').onclick = () => { const t = $('oTitle').value, blob = new Blob([`${t}\n\n${$('oDesc').value}\n\n${$('oTags').value}\n`], { type: 'text/plain' }); saveOne({ blob, name: 'vinted_' + (tagify(t).slice(0, 30) || 'anzeige') + '.txt', url: URL.createObjectURL(blob) }); };
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { fitTags(); const t = $('oTitle').value, d = $('oDesc').value, h = $('oTags').value; copy({ t, d, h, all: fullText() }[b.dataset.copy], b); });
+  for (const id of ['oTitle', 'oDesc', 'oTags']) { $(id).addEventListener('input', showCount); $(id).addEventListener('change', fitTags); }
+  $('btnTxt').onclick = () => { fitTags(); const t = $('oTitle').value, blob = new Blob([fullText()], { type: 'text/plain' }); saveOne({ blob, name: 'vinted_' + (tagify(t).slice(0, 30) || 'anzeige') + '.txt', url: URL.createObjectURL(blob) }); };
   const keyInfo = () => $('keyInfo').textContent = getKey('gemini') ? 'Gemini verbunden' : 'Gemini-Key fehlt';
   $('kGemini').value = getKey('gemini'); keyInfo();
   $('tryShare').onclick = tryShare;
